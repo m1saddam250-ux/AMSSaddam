@@ -210,8 +210,12 @@ public sealed class AccountingEngine
             var result = _data.Accounts.Where(a => a.IsActive).Select(a =>
             {
                 var lines = _data.JournalEntries.Where(j => j.Status == "Posted" && j.Date.Date <= asOf.Date).SelectMany(j => j.Lines).Where(l => l.AccountId == a.Id).ToList();
-                var d = lines.Sum(x => x.BaseDebit); var c = lines.Sum(x => x.BaseCredit);
-                return new AccountBalance(a.Id, a.Code, a.Name, a.Type, d, c, d - c);
+                var grossDebit = lines.Sum(x => x.BaseDebit);
+                var grossCredit = lines.Sum(x => x.BaseCredit);
+                var net = grossDebit - grossCredit;
+                var debitBalance = Math.Max(net, 0m);
+                var creditBalance = Math.Max(-net, 0m);
+                return new AccountBalance(a.Id, a.Code, a.Name, a.Type, debitBalance, creditBalance, net);
             }).ToList();
             return new(asOf.Date, result, result.Sum(x => x.Debit), result.Sum(x => x.Credit), Math.Round(result.Sum(x => x.Debit) - result.Sum(x => x.Credit), 4) == 0);
         }
