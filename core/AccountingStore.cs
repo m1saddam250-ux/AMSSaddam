@@ -1,0 +1,107 @@
+using System.Text.Json;
+
+namespace CreativeAccountant.Core;
+
+public sealed class CashBox
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string Currency { get; set; } = "YER";
+    public decimal OpeningBalance { get; set; }
+}
+
+public sealed class LedgerEntry
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public DateTime Date { get; set; } = DateTime.Now;
+    public string Type { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Currency { get; set; } = "YER";
+    public Guid BoxId { get; set; }
+    public Guid? TargetBoxId { get; set; }
+    public decimal Amount { get; set; }
+}
+
+public sealed class AccountingData
+{
+    public List<CashBox> CashBoxes { get; set; } = new();
+    public List<LedgerEntry> Entries { get; set; } = new();
+}
+
+public sealed class AccountingStore
+{
+    private readonly string _file;
+    private readonly object _gate = new();
+    private AccountingData _data;
+
+    public AccountingStore(string filePath)
+    {
+        _file = filePath;
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        _data = File.Exists(_file)
+            ? JsonSerializer.Deserialize<AccountingData>(File.ReadAllText(_file)) ?? new()
+            : new();
+        if (_data.CashBoxes.Count == 0)
+        {
+            _data.CashBoxes.Add(new CashBox { Name = "الصندوق الرئيسي", Currency = "YER" });
+            Save();
+        }
+    }
+
+    public List<CashBox> GetCashBoxes() { lock (_gate) return _data.CashBoxes.Select(x => new CashBox { Id=x.Id, Name=x.Name, Currency=x.Currency, OpeningBalance=x.OpeningBalance }).ToList(); }
+    public List<LedgerEntry> GetEntries() { lock (_gate) return _data.Entries.OrderByDescending(x => x.Date).ToList(); }
+
+    public void AddCashBox(string name, string currency, decimal opening)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("اسم الصندوق مطلوب");
+        if (string.IsNullOrWhiteSpace(currency)) throw new ArgumentException("العملة مطلوبة");
+        lock (_gate) { _data.CashBoxes.Add(new CashBox { Name=name.Trim(), Currency=currency.Trim().ToUpperInvariant(), OpeningBalance=opening }); Save(); }
+    }
+
+    public void AddMovement(string type, Guid boxId, decimal amount, string description)
+    {
+        if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "المبلغ يجب أن يكون أكبر من صفر");
+        if (type != "قبض" && type != "صرف") throw new ArgumentException("نوع الحركة غير صحيح");
+        lock (_gate)
+        {
+            var box = _data.CashBoxes.FirstOrDefault(x => x.Id == boxId) ?? throw new InvalidOperationException("الصندوق غير موجود");
+            _data.Entries.Add(new LedgerEntry { Type=type, BoxId=boxId, Amount=amount, Description=description.Trim(), Currency=box.Currency });
+            Save();
+        }
+    }
+
+    public void Transfer(Guid fromId, Guid toId, decimal amount, string description)
+    {
+        if (fromId == toId) throw new ArgumentException("اختر صندوقين مختلفين");
+        if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "المبلغ يجب أن يكون أكبر من صفر");
+        lock (_gate)
+        {
+            var from = _data.CashBoxes.FirstOrDefault(x=>x.Id==fromId) ?? throw new InvalidOperationException("صندوق المصدر غير موجود");
+            var to = _data.CashBoxes.FirstOrDefault(x=>x.Id==toId) ?? throw new InvalidOperationException("صندوق الوجهة غير موجود");
+            if (from.Currency != to.Currency) throw new InvalidOperationException("التحويل بين عملتين مختلفتين يحتاج تحديد سعر صرف، وهذه الميزة ستضاف لاحقاً");
+            _data.Entries.Add(new LedgerEntry { Type="تحويل صادر", BoxId=fromId, TargetBoxId=toId, Amount=amount, Description=description.Trim(), Currency=from.Currency });
+            _data.Entries.Add(new LedgerEntry { Type="تحويل وارد", BoxId=toId, TargetBoxId=fromId, Amount=amount, Description=description.Trim(), Currency=to.Currency });
+            Save();
+        }
+    }
+
+    public decimal GetBalance(Guid boxId)
+    {
+        lock (_gate)
+        {
+            var box = _data.CashBoxes.First(x=>x.Id==boxId);
+            var total = box.OpeningBalance;
+            foreach (var e in _data.Entries.Where(x=>x.BoxId==boxId))
+                total += e.Type == "قبض" || e.Type == "تحويل وارد" ? e.Amount : -e.Amount;
+            return total;
+        }
+    }
+
+    private void Save()
+    {
+        var json = JsonSerializer.Serialize(_data, new JsonSerializerOptions { WriteIndented = true });
+        var temp = _file + ".tmp";
+        File.WriteAllText(temp, json);
+        File.Move(temp, _file, true);
+    }
+}
