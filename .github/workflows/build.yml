@@ -1,0 +1,46 @@
+name: Build Creative Accountant
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'desktop/**'
+      - 'android/**'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish Windows EXE
+        run: dotnet publish desktop/CreativeAccountant.Desktop.vbproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CreativeAccountant-Windows-x64
+          path: artifacts/windows/**
+          if-no-files-found: error
+
+  build-android:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+      - name: Publish Android APK
+        run: dotnet publish android/CreativeAccountant.Android.csproj -c Release -f net8.0-android -p:AndroidPackageFormat=apk -o artifacts/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CreativeAccountant-Android-APK
+          path: artifacts/android/**/*.apk
+          if-no-files-found: error
