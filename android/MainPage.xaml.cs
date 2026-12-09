@@ -1,10 +1,16 @@
 using CreativeAccountant.Core;
+using System.Net.Http.Json;
 
 namespace CreativeAccountant.Mobile;
 
 public partial class MainPage : ContentPage
 {
     private readonly AccountingStore _store;
+    private readonly Entry _syncUrl = new() { Placeholder = "عنوان الكمبيوتر مثل http://192.168.1.5:5088", Keyboard = Keyboard.Url };
+    private readonly Entry _syncKey = new() { Placeholder = "مفتاح الربط الظاهر في برنامج Windows" };
+    private readonly Label _syncStatus = new() { Text = "المزامنة التلقائية: أدخل عنوان الكمبيوتر ومفتاح الربط أولاً", FontSize = 12, TextColor = Colors.Gray };
+    private static readonly HttpClient SyncHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private bool _syncBusy;
     private readonly Picker _boxPicker = new() { Title = "اختر الصندوق" };
     private readonly Picker _typePicker = new() { Title = "نوع الحركة", ItemsSource = new[] { "قبض", "صرف" }, SelectedIndex = 0 };
     private readonly Picker _fromPicker = new() { Title = "من صندوق" };
@@ -27,6 +33,7 @@ public partial class MainPage : ContentPage
         _store = new AccountingStore(Path.Combine(FileSystem.AppDataDirectory, "accounting-data.json"));
         BuildInterface();
         RefreshAll();
+        Dispatcher.StartTimer(TimeSpan.FromMinutes(1), () => { if (!string.IsNullOrWhiteSpace(_syncUrl.Text) && !string.IsNullOrWhiteSpace(_syncKey.Text)) _ = SyncNow(false); return true; });
     }
 
     private void BuildInterface()
@@ -67,15 +74,63 @@ public partial class MainPage : ContentPage
         root.Add(SectionTitle("آخر الحركات"));
         root.Add(_ledgerList);
 
+        root.Add(SectionTitle("المزامنة التلقائية عبر Wi-Fi"));
+        root.Add(new Label { Text = "شغّل برنامج Windows على الكمبيوتر، ثم انسخ عنوان الشبكة ومفتاح الربط الظاهرين في الصفحة الرئيسية إلى الحقلين أدناه. يجب أن يكون الجهازان على شبكة Wi-Fi نفسها.", FontSize = 12, TextColor = Colors.Gray });
+        root.Add(_syncUrl);
+        root.Add(_syncKey);
+        var syncButton = new Button { Text = "مزامنة الآن", BackgroundColor = Color.FromArgb("#177245"), TextColor = Colors.White };
+        syncButton.Clicked += async (_, _) => await SyncNow(true);
+        root.Add(syncButton);
+        root.Add(_syncStatus);
+
         var backupButton = new Button { Text = "إنشاء ومشاركة نسخة احتياطية" };
         backupButton.Clicked += async (_, _) => await ShareBackup();
         root.Add(backupButton);
         var csvButton = new Button { Text = "تصدير ومشاركة سجل الحركات CSV" };
         csvButton.Clicked += async (_, _) => await ShareCsv();
         root.Add(csvButton);
-        root.Add(new Label { Text = "تُحفظ البيانات محلياً على هذا الجهاز. المزامنة التلقائية عبر Wi-Fi والسحابة لم تُفعّل بعد.", FontSize = 12, TextColor = Colors.Gray, HorizontalTextAlignment = TextAlignment.Center });
+
 
         Content = new ScrollView { Content = root };
+    }
+
+    private async Task SyncNow(bool showMessage)
+    {
+        if (_syncBusy) return;
+        var baseUrl = (_syncUrl.Text ?? "").Trim().TrimEnd('/');
+        var key = (_syncKey.Text ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(key))
+        {
+            if (showMessage) await DisplayAlert("إعداد المزامنة", "أدخل عنوان الكمبيوتر ومفتاح الربط أولاً.", "حسناً");
+            return;
+        }
+
+        _syncBusy = true;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/sync");
+            request.Headers.Add("X-Sync-Key", key);
+            request.Content = JsonContent.Create(_store.ExportData());
+            using var upload = await SyncHttp.SendAsync(request);
+            upload.EnsureSuccessStatusCode();
+
+            using var download = new HttpRequestMessage(HttpMethod.Get, baseUrl + "/sync");
+            download.Headers.Add("X-Sync-Key", key);
+            using var response = await SyncHttp.SendAsync(download);
+            response.EnsureSuccessStatusCode();
+            var remote = await response.Content.ReadFromJsonAsync<AccountingData>();
+            if (remote is null) throw new InvalidOperationException("لم تصل بيانات صالحة من الكمبيوتر.");
+            var added = _store.MergeData(remote);
+            MainThread.BeginInvokeOnMainThread(RefreshAll);
+            _syncStatus.Text = $"تمت المزامنة بنجاح - {DateTime.Now:HH:mm:ss} - حركات جديدة: {added}";
+            if (showMessage) await DisplayAlert("المزامنة", "تم تبادل البيانات بنجاح.", "حسناً");
+        }
+        catch (Exception ex)
+        {
+            _syncStatus.Text = "تعذر الاتصال؛ ستتم إعادة المحاولة تلقائياً عند توفر الشبكة.";
+            if (showMessage) await DisplayAlert("تعذر المزامنة", ex.Message, "حسناً");
+        }
+        finally { _syncBusy = false; }
     }
 
     private static Label SectionTitle(string title) => new()
