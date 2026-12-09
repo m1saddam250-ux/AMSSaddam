@@ -21,6 +21,13 @@ Public Class AdvancedAccountingForm
     Private ReadOnly rateValue As New TextBox()
     Private ReadOnly dateFrom As New DateTimePicker()
     Private ReadOnly dateTo As New DateTimePicker()
+    Private ReadOnly journalDescription As New TextBox()
+    Private ReadOnly debitAccount As New ComboBox()
+    Private ReadOnly creditAccount As New ComboBox()
+    Private ReadOnly journalAmount As New TextBox()
+    Private ReadOnly journalCurrency As New ComboBox()
+    Private ReadOnly journalRate As New TextBox()
+    Private ReadOnly journalGrid As New DataGridView()
 
     Public Sub New(value As AccountingEngine)
         engine = value
@@ -36,8 +43,10 @@ Public Class AdvancedAccountingForm
         Dim accountsTab As New TabPage("دليل الحسابات")
         Dim currenciesTab As New TabPage("العملات وأسعار الصرف")
         Dim reportsTab As New TabPage("التقارير")
+        Dim journalTab As New TabPage("القيود اليومية")
         tabs.TabPages.Add(accountsTab)
         tabs.TabPages.Add(currenciesTab)
+        tabs.TabPages.Add(journalTab)
         tabs.TabPages.Add(reportsTab)
         Controls.Add(tabs)
 
@@ -76,6 +85,23 @@ Public Class AdvancedAccountingForm
         Dim addRateButton As New Button With {.Text = "حفظ سعر الصرف", .Width = 145, .Height = 34}
         currencyPanel.Controls.Add(addRateButton)
         AddHandler addRateButton.Click, AddressOf AddRate
+
+        Dim journalPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 180, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
+        journalTab.Controls.Add(journalGrid)
+        journalGrid.Dock = DockStyle.Fill
+        journalGrid.ReadOnly = True
+        journalGrid.AllowUserToAddRows = False
+        journalGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        journalTab.Controls.Add(journalPanel)
+        AddField(journalPanel, "بيان القيد", journalDescription, 220)
+        AddField(journalPanel, "الحساب المدين", debitAccount, 180)
+        AddField(journalPanel, "الحساب الدائن", creditAccount, 180)
+        AddField(journalPanel, "المبلغ", journalAmount, 120)
+        AddField(journalPanel, "العملة", journalCurrency, 100)
+        AddField(journalPanel, "سعر الصرف إلى العملة الأساسية", journalRate, 150)
+        Dim postButton As New Button With {.Text = "ترحيل القيد", .Width = 130, .Height = 34}
+        journalPanel.Controls.Add(postButton)
+        AddHandler postButton.Click, AddressOf PostJournal
 
         Dim reportPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 80, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
         reportsTab.Controls.Add(trialGrid)
@@ -144,6 +170,29 @@ Public Class AdvancedAccountingForm
         End Try
     End Sub
 
+    Private Sub PostJournal(sender As Object, e As EventArgs)
+        Try
+            Dim debit = TryCast(debitAccount.SelectedItem, LedgerAccount)
+            Dim credit = TryCast(creditAccount.SelectedItem, LedgerAccount)
+            Dim amount As Decimal
+            Dim rate As Decimal
+            If debit Is Nothing OrElse credit Is Nothing OrElse debit.Id = credit.Id OrElse
+               Not Decimal.TryParse(journalAmount.Text, amount) OrElse amount <= 0 OrElse
+               Not Decimal.TryParse(journalRate.Text, rate) OrElse rate <= 0 OrElse journalCurrency.SelectedItem Is Nothing Then
+                Throw New Exception("أدخل حسابين مختلفين ومبلغاً وسعر صرف صحيحين.")
+            End If
+            engine.PostJournal(journalDescription.Text, Date.Today, New JournalLine() {
+                New JournalLine With {.AccountId = debit.Id, .Debit = amount, .Currency = CStr(journalCurrency.SelectedItem), .ExchangeRate = rate},
+                New JournalLine With {.AccountId = credit.Id, .Credit = amount, .Currency = CStr(journalCurrency.SelectedItem), .ExchangeRate = rate}
+            })
+            journalDescription.Clear() : journalAmount.Clear()
+            RefreshData()
+            MessageBox.Show("تم ترحيل القيد المتوازن بنجاح.")
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "تعذر ترحيل القيد")
+        End Try
+    End Sub
+
     Private Sub ShowTrialBalance(sender As Object, e As EventArgs)
         Dim report = engine.GetTrialBalance(dateTo.Value)
         trialGrid.DataSource = report.Accounts.Select(Function(x) New With {.الرمز = x.Code, .الحساب = x.Name, .المدين = x.Debit, .الدائن = x.Credit, .الرصيد = x.Balance}).ToList()
@@ -176,6 +225,14 @@ Public Class AdvancedAccountingForm
     Private Sub RefreshData()
         accountsGrid.DataSource = engine.GetAccounts().Select(Function(x) New With {.الرمز = x.Code, .الحساب = x.Name, .النوع = x.Type, .نشط = x.IsActive}).ToList()
         currencyGrid.DataSource = engine.GetCurrencies().Select(Function(x) New With {.الرمز = x.Code, .العملة = x.Name, .العملة_الأساسية = x.IsBase}).ToList()
+        Dim accountList = engine.GetAccounts().Where(Function(x) x.IsActive).ToList()
+        debitAccount.DataSource = Nothing : debitAccount.DataSource = accountList.ToList() : debitAccount.DisplayMember = "Name" : debitAccount.ValueMember = "Id"
+        creditAccount.DataSource = Nothing : creditAccount.DataSource = accountList.ToList() : creditAccount.DisplayMember = "Name" : creditAccount.ValueMember = "Id"
+        journalCurrency.Items.Clear()
+        journalCurrency.Items.AddRange(engine.GetCurrencies().Select(Function(x) x.Code).Cast(Of Object)().ToArray())
+        If journalCurrency.Items.Count > 0 Then journalCurrency.SelectedIndex = 0
+        If String.IsNullOrWhiteSpace(journalRate.Text) Then journalRate.Text = "1"
+        journalGrid.DataSource = engine.GetJournalEntries().Select(Function(x) New With {.رقم_القيد = x.Number, .التاريخ = x.Date.ToString("yyyy-MM-dd"), .البيان = x.Description, .عدد_السطور = x.Lines.Count}).ToList()
         Dim codes = engine.GetCurrencies().Select(Function(x) x.Code).ToList()
         rateFrom.Items.Clear() : rateTo.Items.Clear()
         rateFrom.Items.AddRange(codes.Cast(Of Object)().ToArray())
