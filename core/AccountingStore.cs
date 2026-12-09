@@ -23,13 +23,13 @@ public sealed class LedgerEntry
     public decimal Amount { get; set; }
 }
 
-public sealed class AccountingData
+public sealed partial class AccountingData
 {
     public List<CashBox> CashBoxes { get; set; } = new();
     public List<LedgerEntry> Entries { get; set; } = new();
 }
 
-public sealed class AccountingStore
+public sealed partial class AccountingStore
 {
     private readonly string _file;
     private readonly object _gate = new();
@@ -58,7 +58,11 @@ public sealed class AccountingStore
             return new AccountingData
             {
                 CashBoxes = _data.CashBoxes.Select(x => new CashBox { Id=x.Id, Name=x.Name, Currency=x.Currency, OpeningBalance=x.OpeningBalance }).ToList(),
-                Entries = _data.Entries.Select(CloneEntry).ToList()
+                Entries = _data.Entries.Select(CloneEntry).ToList(),
+                Accounts = _data.Accounts.Select(x => x.Clone()).ToList(),
+                JournalEntries = _data.JournalEntries.Select(x => x.Clone()).ToList(),
+                Currencies = _data.Currencies.Select(x => x.Clone()).ToList(),
+                ExchangeRates = _data.ExchangeRates.Select(x => x.Clone()).ToList()
             };
     }
 
