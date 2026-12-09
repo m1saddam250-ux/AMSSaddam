@@ -16,6 +16,7 @@ public sealed class LedgerEntry
     public DateTime Date { get; set; } = DateTime.Now;
     public string Type { get; set; } = "";
     public string Description { get; set; } = "";
+    public string Category { get; set; } = "عام";
     public string Currency { get; set; } = "YER";
     public Guid BoxId { get; set; }
     public Guid? TargetBoxId { get; set; }
@@ -58,14 +59,14 @@ public sealed class AccountingStore
         lock (_gate) { _data.CashBoxes.Add(new CashBox { Name=name.Trim(), Currency=currency.Trim().ToUpperInvariant(), OpeningBalance=opening }); Save(); }
     }
 
-    public void AddMovement(string type, Guid boxId, decimal amount, string description)
+    public void AddMovement(string type, Guid boxId, decimal amount, string description, string category = "عام")
     {
         if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "المبلغ يجب أن يكون أكبر من صفر");
         if (type != "قبض" && type != "صرف") throw new ArgumentException("نوع الحركة غير صحيح");
         lock (_gate)
         {
             var box = _data.CashBoxes.FirstOrDefault(x => x.Id == boxId) ?? throw new InvalidOperationException("الصندوق غير موجود");
-            _data.Entries.Add(new LedgerEntry { Type=type, BoxId=boxId, Amount=amount, Description=description.Trim(), Currency=box.Currency });
+            _data.Entries.Add(new LedgerEntry { Type=type, BoxId=boxId, Amount=amount, Description=description.Trim(), Category=string.IsNullOrWhiteSpace(category) ? "عام" : category.Trim(), Currency=box.Currency });
             Save();
         }
     }
