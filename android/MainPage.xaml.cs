@@ -96,6 +96,16 @@ public partial class MainPage : ContentPage
         Content = new ScrollView { Content = root };
     }
 
+    public void ApplyPair(string url, string key)
+    {
+        _syncUrl.Text = url;
+        _syncKey.Text = key;
+        Preferences.Set("sync_url", url);
+        Preferences.Set("sync_key", key);
+        _syncStatus.Text = "تم استلام بيانات الاقتران من رمز QR؛ جارٍ الاتصال بالكمبيوتر...";
+        _ = SyncNow(true);
+    }
+
     private async Task SyncNow(bool showMessage)
     {
         if (_syncBusy) return;
