@@ -382,7 +382,7 @@ public partial class MainPage : ContentPage
         {
             var fileName = $"CreativeAccountant-Backup-{DateTime.Now:yyyyMMdd-HHmm}.json";
             var path = Path.Combine(FileSystem.CacheDirectory, fileName);
-            var json = System.Text.Json.JsonSerializer.Serialize(_store.ExportData(), new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            var json = System.Text.Json.JsonSerializer.Serialize(new { CashData = _store.ExportData(), AccountingModules = _engine.Export() }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
             await File.WriteAllTextAsync(path, json, new System.Text.UTF8Encoding(false));
             await Share.Default.RequestAsync(new ShareFileRequest
             {
