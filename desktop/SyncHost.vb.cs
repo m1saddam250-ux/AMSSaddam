@@ -5,6 +5,7 @@ using System.Text;
 using CreativeAccountant.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 
 namespace CreativeAccountant.Desktop;
@@ -44,7 +45,7 @@ public static class SyncHost
             var count = store.MergeData(data);
             return Results.Ok(new { addedEntries = count });
         });
-        _ = app.RunAsync();
+        await app.StartAsync();
     }
 
     private static bool Authorized(HttpRequest request) =>
