@@ -114,6 +114,9 @@ public partial class MainPage : ContentPage
         var pnlReport = new Button { Text = "الأرباح والخسائر" };
         pnlReport.Clicked += async (_, _) => await ShowProfitLoss();
         root.Add(pnlReport);
+        var balanceSheetReport = new Button { Text = "الميزانية العمومية" };
+        balanceSheetReport.Clicked += async (_, _) => await ShowBalanceSheet();
+        root.Add(balanceSheetReport);
 
         root.Add(SectionTitle("آخر الحركات"));
         root.Add(_ledgerList);
@@ -360,6 +363,20 @@ public partial class MainPage : ContentPage
         _ledgerList.Clear();
         foreach (var entry in _store.GetEntries().Take(30))
             _ledgerList.Add(new Label { Text = $"{entry.Date:yyyy-MM-dd HH:mm} | {entry.Type} | {entry.Description} | التصنيف: {entry.Category} | {entry.Amount:N2} {entry.Currency}", FontSize = 13, Padding = 7, BackgroundColor = Color.FromArgb("#F4F6F8") });
+    }
+
+
+    private async Task ShowBalanceSheet()
+    {
+        if (_businessPicker.SelectedItem is not BusinessAccount business)
+        {
+            await DisplayAlert("تنبيه", "اختر منشأة أولاً.", "حسناً");
+            return;
+        }
+        var report = _ledgerStore.GetBalanceSheet(business.Id, DateTime.Today);
+        await DisplayAlert("الميزانية العمومية",
+            $"الأصول: {report.Assets:N2}\\nالالتزامات: {report.Liabilities:N2}\\nحقوق الملكية: {report.Equity:N2}\\nأرباح الفترة المتراكمة: {report.CurrentEarnings:N2}\\nفرق التوازن: {report.Difference:N2}",
+            "إغلاق");
     }
 
     private async Task ShareBackup()
