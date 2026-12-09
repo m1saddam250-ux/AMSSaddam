@@ -14,7 +14,7 @@ Imports CreativeAccountant.Desktop
             Dim folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant")
             Dim dataStore As New AccountingStore(Path.Combine(folder, "accounting-data.json"))
             SyncHost.StartAsync(dataStore).GetAwaiter().GetResult()
-            Application.Run(New MainForm())
+            Application.Run(New MainForm(dataStore))
         End Sub
     End Module
 
@@ -39,9 +39,8 @@ Imports CreativeAccountant.Desktop
         Private ReadOnly transferAmount As New TextBox()
         Private ReadOnly transferDescription As New TextBox()
 
-        Public Sub New()
-            Dim folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant")
-            store = New AccountingStore(Path.Combine(folder, "accounting-data.json"))
+        Public Sub New(sharedStore As AccountingStore)
+            store = sharedStore
             Text = "المحاسب المبدع - Creative Accountant"
             StartPosition = FormStartPosition.CenterScreen
             MinimumSize = New Size(1000, 680)
