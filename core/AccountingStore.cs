@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text;
 
 namespace CreativeAccountant.Core;
 
@@ -51,7 +50,48 @@ public sealed class AccountingStore
     }
 
     public List<CashBox> GetCashBoxes() { lock (_gate) return _data.CashBoxes.Select(x => new CashBox { Id=x.Id, Name=x.Name, Currency=x.Currency, OpeningBalance=x.OpeningBalance }).ToList(); }
-    public List<LedgerEntry> GetEntries() { lock (_gate) return _data.Entries.OrderByDescending(x => x.Date).ToList(); }
+    public List<LedgerEntry> GetEntries() { lock (_gate) return _data.Entries.OrderByDescending(x => x.Date).Select(CloneEntry).ToList(); }
+
+    public AccountingData ExportData()
+    {
+        lock (_gate)
+            return new AccountingData
+            {
+                CashBoxes = _data.CashBoxes.Select(x => new CashBox { Id=x.Id, Name=x.Name, Currency=x.Currency, OpeningBalance=x.OpeningBalance }).ToList(),
+                Entries = _data.Entries.Select(CloneEntry).ToList()
+            };
+    }
+
+    // Merge is append-only: stable GUIDs prevent duplicate records on repeated sync.
+    public int MergeData(AccountingData incoming)
+    {
+        if (incoming is null) throw new ArgumentNullException(nameof(incoming));
+        lock (_gate)
+        {
+            var boxIds = _data.CashBoxes.Select(x => x.Id).ToHashSet();
+            foreach (var box in incoming.CashBoxes ?? new())
+                if (box.Id != Guid.Empty && boxIds.Add(box.Id))
+                    _data.CashBoxes.Add(new CashBox { Id=box.Id, Name=box.Name, Currency=box.Currency, OpeningBalance=box.OpeningBalance });
+
+            var entryIds = _data.Entries.Select(x => x.Id).ToHashSet();
+            var added = 0;
+            foreach (var entry in incoming.Entries ?? new())
+            {
+                if (entry.Id == Guid.Empty || !entryIds.Add(entry.Id)) continue;
+                if (!_data.CashBoxes.Any(x => x.Id == entry.BoxId)) continue;
+                _data.Entries.Add(CloneEntry(entry));
+                added++;
+            }
+            if (added > 0 || incoming.CashBoxes.Any(x => !boxIds.Contains(x.Id))) Save();
+            return added;
+        }
+    }
+
+    private static LedgerEntry CloneEntry(LedgerEntry x) => new()
+    {
+        Id=x.Id, Date=x.Date, Type=x.Type, Description=x.Description, Category=x.Category,
+        Currency=x.Currency, BoxId=x.BoxId, TargetBoxId=x.TargetBoxId, Amount=x.Amount
+    };
 
     public void AddCashBox(string name, string currency, decimal opening)
     {
@@ -80,7 +120,7 @@ public sealed class AccountingStore
         {
             var from = _data.CashBoxes.FirstOrDefault(x=>x.Id==fromId) ?? throw new InvalidOperationException("صندوق المصدر غير موجود");
             var to = _data.CashBoxes.FirstOrDefault(x=>x.Id==toId) ?? throw new InvalidOperationException("صندوق الوجهة غير موجود");
-            if (from.Currency != to.Currency) throw new InvalidOperationException("التحويل بين عملتين مختلفتين يحتاج تحديد سعر صرف، وهذه الميزة ستضاف لاحقاً");
+            if (from.Currency != to.Currency) throw new InvalidOperationException("التحويل بين عملتين مختلفتين يحتاج تحديد سعر صرف");
             _data.Entries.Add(new LedgerEntry { Type="تحويل صادر", BoxId=fromId, TargetBoxId=toId, Amount=amount, Description=description.Trim(), Currency=from.Currency });
             _data.Entries.Add(new LedgerEntry { Type="تحويل وارد", BoxId=toId, TargetBoxId=fromId, Amount=amount, Description=description.Trim(), Currency=to.Currency });
             Save();
