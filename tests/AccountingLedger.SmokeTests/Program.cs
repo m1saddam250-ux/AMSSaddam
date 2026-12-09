@@ -48,7 +48,16 @@ try
 
     var reopened = new AccountingLedgerStore(path);
     if (reopened.GetTrialBalance(business.Id).Accounts.Count == 0) throw new Exception("Persistence check failed.");
-    Console.WriteLine("PASS: multiple businesses, chart of accounts, foreign currency conversion, balanced posting, trial balance, P&L, rejection of unbalanced voucher and persistence.");
+
+    var receiverPath = Path.Combine(folder, "receiver.json");
+    var receiver = new AccountingLedgerStore(receiverPath);
+    receiver.MergeData(reopened.ExportData());
+    receiver.MergeData(reopened.ExportData());
+    if (receiver.GetBusinesses().Count != 1 || receiver.GetVouchers(business.Id).Count != 3)
+        throw new Exception("Ledger sync merge or duplicate protection failed.");
+    if (!receiver.GetTrialBalance(business.Id).IsBalanced) throw new Exception("Synced trial balance must remain balanced.");
+
+    Console.WriteLine("PASS: multi-business accounts, foreign currency, balanced posting, trial balance, P&L, unbalanced-voucher rejection, persistence and idempotent ledger sync.");
 }
 finally
 {
