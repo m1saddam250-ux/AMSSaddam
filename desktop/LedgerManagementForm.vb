@@ -15,7 +15,7 @@ Public Class LedgerManagementForm
     Private ReadOnly creditPicker As New ComboBox()
     Private ReadOnly accountCode As New TextBox()
     Private ReadOnly accountName As New TextBox()
-    Private ReadOnly accountClass As New ComboBox()
+    Private ReadOnly accountClassPicker As New ComboBox()
     Private ReadOnly voucherNumber As New TextBox()
     Private ReadOnly voucherDescription As New TextBox()
     Private ReadOnly debitAmount As New TextBox()
@@ -66,12 +66,12 @@ Public Class LedgerManagementForm
 
         Dim accountPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 115, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(12)}
         setup.Controls.Add(accountPanel)
-        accountClass.DropDownStyle = ComboBoxStyle.DropDownList
-        accountClass.Items.AddRange(New Object() {"أصول", "التزامات", "حقوق ملكية", "إيرادات", "مصروفات"})
-        accountClass.SelectedIndex = 0
+        accountClassPicker.DropDownStyle = ComboBoxStyle.DropDownList
+        accountClassPicker.Items.AddRange(New Object() {"أصول", "التزامات", "حقوق ملكية", "إيرادات", "مصروفات"})
+        accountClassPicker.SelectedIndex = 0
         AddField(accountPanel, "رمز الحساب", accountCode, 120)
         AddField(accountPanel, "اسم الحساب", accountName, 230)
-        AddField(accountPanel, "طبيعة الحساب", accountClass, 160)
+        AddField(accountPanel, "طبيعة الحساب", accountClassPicker, 160)
         Dim addAccount As New Button With {.Text = "إضافة حساب", .Width = 130, .Height = 32}
         accountPanel.Controls.Add(addAccount)
         AddHandler addAccount.Click, AddressOf AddChartAccount
@@ -166,7 +166,7 @@ Public Class LedgerManagementForm
             Dim business = SelectedBusiness()
             If business Is Nothing Then Throw New InvalidOperationException("أنشئ منشأة أو اخترها أولاً.")
             Dim kinds = New AccountClass() {AccountClass.Asset, AccountClass.Liability, AccountClass.Equity, AccountClass.Revenue, AccountClass.Expense}
-            ledger.AddAccount(business.Id, accountCode.Text, accountName.Text, kinds(accountClass.SelectedIndex))
+            ledger.AddAccount(business.Id, accountCode.Text, accountName.Text, kinds(accountClassPicker.SelectedIndex))
             accountCode.Clear()
             accountName.Clear()
             RefreshAccounts()
