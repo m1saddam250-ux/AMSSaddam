@@ -100,10 +100,37 @@ public sealed class VouchersPage : ContentPage
         if (_pending.Count == 0) { await DisplayAlert("تنبيه", "أضف سنداً واحداً على الأقل.", "حسناً"); return; }
         try
         {
+            var accounts = MobileAppState.Engine.GetAccounts().ToDictionary(x => x.Code);
+            if (!accounts.TryGetValue("1000", out var cashAccount) ||
+                !accounts.TryGetValue("4000", out var revenueAccount) ||
+                !accounts.TryGetValue("5000", out var expenseAccount))
+                throw new InvalidOperationException("الحسابات الافتراضية 1000 و4000 و5000 غير موجودة في دليل الحسابات.");
+            var boxes = MobileAppState.Store.GetCashBoxes().ToDictionary(x => x.Id);
+            var baseCurrency = MobileAppState.Engine.Export().BaseCurrency;
+            var rates = new Dictionary<string, decimal>();
+            foreach (var row in _pending)
+            {
+                if (!boxes.TryGetValue(row.BoxId, out var box))
+                    throw new InvalidOperationException("أحد الصناديق المحددة لم يعد موجوداً.");
+                if (!MobileAppState.Engine.GetCurrencies().Any(x => x.Code == box.Currency))
+                    throw new InvalidOperationException($"العملة {box.Currency} غير معرفة في دليل العملات.");
+                rates[box.Currency] = box.Currency == baseCurrency ? 1m :
+                    MobileAppState.Engine.GetExchangeRate(box.Currency, baseCurrency, DateTime.Today);
+            }
+
             MobileAppState.Store.AddMovements(_pending);
+            foreach (var row in _pending)
+            {
+                var box = boxes[row.BoxId];
+                var rate = rates[box.Currency];
+                var cashLine = new JournalLine { AccountId = cashAccount.Id, Currency = box.Currency, ExchangeRate = rate, Debit = row.Type == "قبض" ? row.Amount : 0m, Credit = row.Type == "صرف" ? row.Amount : 0m, Memo = box.Name };
+                var counterpart = row.Type == "قبض" ? revenueAccount : expenseAccount;
+                var counterpartLine = new JournalLine { AccountId = counterpart.Id, Currency = box.Currency, ExchangeRate = rate, Debit = row.Type == "صرف" ? row.Amount : 0m, Credit = row.Type == "قبض" ? row.Amount : 0m, Memo = row.Category };
+                MobileAppState.Engine.PostJournal($"{row.Type} - {row.Description}", DateTime.Today, new[] { cashLine, counterpartLine });
+            }
             var count = _pending.Count;
             _pending.Clear(); _display.Clear(); UpdateCount();
-            await DisplayAlert("تم الحفظ", $"تم حفظ {count} سند/سندات في قاعدة البيانات داخل عملية واحدة.", "حسناً");
+            await DisplayAlert("تم الحفظ", $"تم حفظ {count} سند/سندات وربطها بقيود محاسبية مزدوجة.", "حسناً");
         }
         catch (Exception ex) { await DisplayAlert("تعذر الحفظ", ex.Message, "حسناً"); }
     }
