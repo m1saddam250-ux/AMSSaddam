@@ -19,7 +19,7 @@ public sealed class ScanPairingPage : ContentPage
         {
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
-            Options = new BarcodeReaderOptions { Formats = BarcodeFormats.QrCode, AutoRotate = true, Multiple = false }
+            Options = new BarcodeReaderOptions { Formats = BarcodeFormats.TwoDimensional, AutoRotate = true, Multiple = false }
         };
         _camera.BarcodesDetected += OnBarcodesDetected;
         Content = new VerticalStackLayout
