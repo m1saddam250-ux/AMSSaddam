@@ -1,7 +1,7 @@
 using CreativeAccountant.Core;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Text;
+using System.Text;\nusing QuestPDF.Fluent;\nusing QuestPDF.Infrastructure;\nusing QuestPDF.Drawing;
 
 namespace CreativeAccountant.Mobile;
 
@@ -176,7 +176,7 @@ public sealed class ReportsPage : ContentPage
         var trial = MobileUi.Action("عرض ميزان المراجعة"); trial.Clicked += (_, _) => ShowTrial(); root.Add(trial);
         var pl = MobileUi.Action("عرض الأرباح والخسائر"); pl.Clicked += (_, _) => ShowProfit(); root.Add(pl);
         var bs = MobileUi.Action("عرض الميزانية العمومية"); bs.Clicked += (_, _) => ShowBalance(); root.Add(bs);
-        var csv = MobileUi.Action("تصدير سجل الحركات إلى Excel/CSV"); csv.Clicked += ExportCsv; root.Add(csv);
+        var csv = MobileUi.Action("تصدير سجل الحركات إلى Excel/CSV"); csv.Clicked += ExportCsv; root.Add(csv);\n        var pdf = MobileUi.Action("حفظ التقرير الحالي PDF"); pdf.Clicked += ExportPdf; root.Add(pdf);
         root.Add(_output);
         Content = new ScrollView { Content = root };
     }
@@ -195,6 +195,45 @@ public sealed class ReportsPage : ContentPage
         var r = MobileAppState.Engine.GetBalanceSheet(DateTime.Today);
         _output.Text = $"الميزانية العمومية\nالأصول: {r.Assets:N2}\nالالتزامات: {r.Liabilities:N2}\nحقوق الملكية: {r.Equity:N2}\nالأرباح المحتجزة: {r.RetainedEarnings:N2}\nفرق الميزانية: {r.Difference:N2}";
     }
+    private async void ExportPdf(object? sender, EventArgs e)
+    {
+        try
+        {
+            var text = string.IsNullOrWhiteSpace(_output.Text)
+                ? "يرجى اختيار أحد التقارير أولاً من الأزرار أعلاه."
+                : _output.Text;
+            QuestPDF.Settings.License = LicenseType.Community;
+            var fontFamily = "Arial";
+            var fontCandidates = new[] { "/system/fonts/NotoNaskhArabic-Regular.ttf", "/system/fonts/NotoSansArabic-Regular.ttf", "/system/fonts/DroidSans.ttf" };
+            var fontPath = fontCandidates.FirstOrDefault(File.Exists);
+            if (fontPath is not null)
+            {
+                QuestPDF.Drawing.FontManager.RegisterFontWithCustomName("ArabicReport", File.OpenRead(fontPath));
+                fontFamily = "ArabicReport";
+            }
+            var path = Path.Combine(FileSystem.CacheDirectory, $"CreativeAccountant-Report-{DateTime.Now:yyyyMMdd-HHmm}.pdf");
+            Document.Create(document =>
+            {
+                document.Page(page =>
+                {
+                    page.Margin(32);
+                    page.DefaultTextStyle(style => style.FontFamily(fontFamily).FontSize(12));
+                    page.Content().Column(column =>
+                    {
+                        column.Spacing(12);
+                        column.Item().AlignRight().Text("المحاسب المبدع").FontSize(20).Bold();
+                        column.Item().AlignRight().Text("تقرير محاسبي").FontSize(16).Bold();
+                        column.Item().AlignRight().Text($"تاريخ الإصدار: {DateTime.Now:yyyy-MM-dd HH:mm}");
+                        column.Item().PaddingTop(12).AlignRight().Text(text);
+                    });
+                    page.Footer().AlignCenter().Text("المحاسب المبدع - تقرير صادر من التطبيق");
+                });
+            }).GeneratePdf(path);
+            await Share.Default.RequestAsync(new ShareFileRequest { Title = "مشاركة التقرير PDF", File = new ShareFile(path, "application/pdf") });
+        }
+        catch (Exception ex) { await DisplayAlert("تعذر إنشاء PDF", ex.Message, "حسناً"); }
+    }
+
     private async void ExportCsv(object? sender, EventArgs e)
     {
         try
