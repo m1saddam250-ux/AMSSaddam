@@ -102,6 +102,67 @@ public sealed class AccountingLedgerStore
         SeedCurrencies();
     }
 
+    public AccountingLedgerData ExportData()
+    {
+        lock (_gate)
+            return JsonSerializer.Deserialize<AccountingLedgerData>(JsonSerializer.Serialize(_data, _json), _json) ?? new();
+    }
+
+    public int MergeData(AccountingLedgerData incoming)
+    {
+        if (incoming is null) throw new ArgumentNullException(nameof(incoming));
+        lock (_gate)
+        {
+            var changed = false;
+            var businessIds = _data.Businesses.Select(x => x.Id).ToHashSet();
+            foreach (var item in incoming.Businesses ?? new())
+                if (item.Id != Guid.Empty && businessIds.Add(item.Id))
+                {
+                    _data.Businesses.Add(item);
+                    changed = true;
+                }
+
+            foreach (var item in incoming.Currencies ?? new())
+                if (!_data.Currencies.Any(x => x.Code.Equals(item.Code, StringComparison.OrdinalIgnoreCase)))
+                {
+                    _data.Currencies.Add(item);
+                    changed = true;
+                }
+
+            var accountIds = _data.Accounts.Select(x => x.Id).ToHashSet();
+            foreach (var item in incoming.Accounts ?? new())
+                if (item.Id != Guid.Empty && accountIds.Add(item.Id) && _data.Businesses.Any(b => b.Id == item.BusinessId))
+                {
+                    _data.Accounts.Add(item);
+                    changed = true;
+                }
+
+            var rateIds = _data.ExchangeRates.Select(x => x.Id).ToHashSet();
+            foreach (var item in incoming.ExchangeRates ?? new())
+                if (item.Id != Guid.Empty && rateIds.Add(item.Id) && _data.Businesses.Any(b => b.Id == item.BusinessId))
+                {
+                    _data.ExchangeRates.Add(item);
+                    changed = true;
+                }
+
+            var voucherIds = _data.Vouchers.Select(x => x.Id).ToHashSet();
+            foreach (var item in incoming.Vouchers ?? new())
+                if (item.Id != Guid.Empty && voucherIds.Add(item.Id) &&
+                    _data.Businesses.Any(b => b.Id == item.BusinessId) &&
+                    item.Lines.All(line => _data.Accounts.Any(a => a.Id == line.AccountId && a.BusinessId == item.BusinessId)))
+                {
+                    var debit = item.Lines.Where(x => x.Side == JournalSide.Debit).Sum(x => x.BaseAmount);
+                    var credit = item.Lines.Where(x => x.Side == JournalSide.Credit).Sum(x => x.BaseAmount);
+                    if (item.IsPosted && Math.Abs(debit - credit) > 0.0001m) continue;
+                    _data.Vouchers.Add(item);
+                    changed = true;
+                }
+
+            if (changed) Save();
+            return _data.Vouchers.Count;
+        }
+    }
+
     public IReadOnlyList<BusinessAccount> GetBusinesses() { lock (_gate) return _data.Businesses.ToList(); }
     public IReadOnlyList<ChartAccount> GetAccounts(Guid businessId) { lock (_gate) return _data.Accounts.Where(a => a.BusinessId == businessId && a.IsActive).OrderBy(a => a.Code).ToList(); }
     public IReadOnlyList<JournalVoucher> GetVouchers(Guid businessId) { lock (_gate) return _data.Vouchers.Where(v => v.BusinessId == businessId).OrderByDescending(v => v.Date).ToList(); }
