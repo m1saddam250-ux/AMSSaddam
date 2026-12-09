@@ -4,7 +4,7 @@ Imports System.IO
 Imports System.Linq
 Imports System.Windows.Forms
 Imports CreativeAccountant.Core
-Imports CreativeAccountant.Desktop
+Imports CreativeAccountant.Sync
 
     Public Module Program
         <STAThread>
