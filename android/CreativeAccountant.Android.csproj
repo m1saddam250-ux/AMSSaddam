@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0-android</TargetFrameworks>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>CreativeAccountant.Mobile</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>المحاسب المبدع</ApplicationTitle>
     <ApplicationId>com.creativeaccountant.app</ApplicationId>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\CreativeAccountant.Core.csproj" />
