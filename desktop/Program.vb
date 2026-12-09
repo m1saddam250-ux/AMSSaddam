@@ -13,8 +13,9 @@ Imports CreativeAccountant.Sync
             Application.SetCompatibleTextRenderingDefault(False)
             Dim folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant")
             Dim dataStore As New AccountingStore(Path.Combine(folder, "accounting-data.json"))
+            Dim accountingEngine As New AccountingEngine(Path.Combine(folder, "accounting-modules.json"))
             SyncHost.StartAsync(dataStore).GetAwaiter().GetResult()
-            Application.Run(New MainForm(dataStore))
+            Application.Run(New MainForm(dataStore, accountingEngine))
         End Sub
     End Module
 
@@ -22,6 +23,7 @@ Imports CreativeAccountant.Sync
         Inherits Form
 
         Private ReadOnly store As AccountingStore
+        Private ReadOnly engine As AccountingEngine
         Private ReadOnly boxes As New ComboBox()
         Private ReadOnly moveBox As New ComboBox()
         Private ReadOnly transferFrom As New ComboBox()
@@ -39,8 +41,9 @@ Imports CreativeAccountant.Sync
         Private ReadOnly transferAmount As New TextBox()
         Private ReadOnly transferDescription As New TextBox()
 
-        Public Sub New(sharedStore As AccountingStore)
+        Public Sub New(sharedStore As AccountingStore, advancedEngine As AccountingEngine)
             store = sharedStore
+            engine = advancedEngine
             Text = "المحاسب المبدع - Creative Accountant"
             StartPosition = FormStartPosition.CenterScreen
             MinimumSize = New Size(1000, 680)
@@ -85,8 +88,11 @@ Imports CreativeAccountant.Sync
             Dim dataTools As New FlowLayoutPanel With {.Dock = DockStyle.Bottom, .Height = 58, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(8)}
             Dim backupButton As New Button With {.Text = "نسخة احتياطية", .Width = 150, .Height = 34}
             Dim csvButton As New Button With {.Text = "تصدير سجل الحركات CSV", .Width = 190, .Height = 34}
+            Dim advancedButton As New Button With {.Text = "الحسابات والتقارير", .Width = 180, .Height = 34}
             dataTools.Controls.Add(backupButton)
             dataTools.Controls.Add(csvButton)
+            dataTools.Controls.Add(advancedButton)
+            AddHandler advancedButton.Click, Sub() Using f As New AdvancedAccountingForm(engine) : f.ShowDialog(Me) : End Using
             home.Controls.Add(dataTools)
             AddHandler backupButton.Click, AddressOf CreateBackup
             AddHandler csvButton.Click, AddressOf ExportCsv
