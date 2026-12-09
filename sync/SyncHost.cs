@@ -16,7 +16,7 @@ public static class SyncHost
     public static string ApiKey { get; private set; } = "";
     public static string Addresses { get; private set; } = "";
 
-    public static async Task StartAsync(AccountingStore store)
+    public static async Task StartAsync(AccountingStore store, AccountingEngine engine)
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant");
         Directory.CreateDirectory(folder);
@@ -44,6 +44,19 @@ public static class SyncHost
             if (data is null) return (IResult)Results.BadRequest("Invalid sync payload");
             var count = store.MergeData(data);
             return Results.Ok(new { addedEntries = count });
+        });
+        app.MapGet("/sync/modules", (HttpRequest request) =>
+        {
+            if (!Authorized(request)) return (IResult)Results.Unauthorized();
+            return Results.Json(engine.Export());
+        });
+        app.MapPost("/sync/modules", async (HttpRequest request) =>
+        {
+            if (!Authorized(request)) return (IResult)Results.Unauthorized();
+            var data = await request.ReadFromJsonAsync<AccountingModuleData>();
+            if (data is null) return (IResult)Results.BadRequest("Invalid accounting modules payload");
+            var count = engine.Merge(data);
+            return Results.Ok(new { addedJournalEntries = count });
         });
         await app.StartAsync();
     }
