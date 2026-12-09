@@ -323,7 +323,7 @@ public partial class MainPage : ContentPage
                 debit.Id == credit.Id || !decimal.TryParse(_journalAmount.Text, out var amount) || amount <= 0 ||
                 !decimal.TryParse(_journalRate.Text, out var rate) || rate <= 0 || _journalCurrency.SelectedItem is null)
                 throw new InvalidOperationException("حدد حسابين مختلفين ومبلغاً وسعر صرف صحيحين.");
-            _engine.PostJournal(_journalDescription.Text ?? "", Date.Today, new[]
+            _engine.PostJournal(_journalDescription.Text ?? "", DateTime.Today, new[]
             {
                 new JournalLine { AccountId = debit.Id, Debit = amount, Currency = _journalCurrency.SelectedItem.ToString()!, ExchangeRate = rate },
                 new JournalLine { AccountId = credit.Id, Credit = amount, Currency = _journalCurrency.SelectedItem.ToString()!, ExchangeRate = rate }
@@ -352,7 +352,7 @@ public partial class MainPage : ContentPage
         {
             if (_rateFrom.SelectedItem is null || _rateTo.SelectedItem is null || !decimal.TryParse(_rateValue.Text, out var rate))
                 throw new InvalidOperationException("حدد العملتين وأدخل سعر صرف صحيحاً.");
-            _engine.SetExchangeRate(_rateFrom.SelectedItem.ToString()!, _rateTo.SelectedItem.ToString()!, rate, Date.Today);
+            _engine.SetExchangeRate(_rateFrom.SelectedItem.ToString()!, _rateTo.SelectedItem.ToString()!, rate, DateTime.Today);
             await DisplayAlert("تم", "تم حفظ سعر الصرف.", "حسناً");
         }
         catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
@@ -360,19 +360,19 @@ public partial class MainPage : ContentPage
 
     private async void ShowMobileTrialBalance()
     {
-        var report = _engine.GetTrialBalance(Date.Today);
+        var report = _engine.GetTrialBalance(DateTime.Today);
         await DisplayAlert("ميزان المراجعة", $"إجمالي المدين: {report.TotalDebit:N2}\nإجمالي الدائن: {report.TotalCredit:N2}\nالحالة: {(report.IsBalanced ? "متوازن" : "غير متوازن")}", "حسناً");
     }
 
     private async void ShowMobileProfitLoss()
     {
-        var report = _engine.GetProfitLoss(new DateTime(Date.Today.Year, 1, 1), Date.Today);
+        var report = _engine.GetProfitLoss(new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today);
         await DisplayAlert("الأرباح والخسائر", $"الإيرادات: {report.Revenue:N2}\nالمصروفات: {report.Expenses:N2}\nصافي الربح: {report.NetProfit:N2}", "حسناً");
     }
 
     private async void ShowMobileBalanceSheet()
     {
-        var report = _engine.GetBalanceSheet(Date.Today);
+        var report = _engine.GetBalanceSheet(DateTime.Today);
         await DisplayAlert("الميزانية العمومية", $"الأصول: {report.Assets:N2}\nالالتزامات: {report.Liabilities:N2}\nحقوق الملكية: {report.Equity:N2}\nالأرباح المحتجزة: {report.RetainedEarnings:N2}\nفرق الموازنة: {report.Difference:N2}", "حسناً");
     }
 
