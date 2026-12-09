@@ -30,6 +30,7 @@ Imports CreativeAccountant.Core
         Private ReadOnly opening As New TextBox()
         Private ReadOnly amount As New TextBox()
         Private ReadOnly description As New TextBox()
+        Private ReadOnly category As New TextBox()
         Private ReadOnly transferAmount As New TextBox()
         Private ReadOnly transferDescription As New TextBox()
 
@@ -92,7 +93,8 @@ Imports CreativeAccountant.Core
             AddField(opPanel, "نوع الحركة", moveType, 140)
             AddField(opPanel, "الصندوق", moveBox, 240)
             AddField(opPanel, "المبلغ", amount, 140)
-            AddField(opPanel, "البيان", description, 300)
+            AddField(opPanel, "البيان", description, 260)
+            AddField(opPanel, "التصنيف", category, 160)
             Dim saveMove As New Button With {.Text = "حفظ الحركة", .Width = 150, .Height = 36}
             opPanel.Controls.Add(saveMove)
             AddHandler saveMove.Click, AddressOf SaveMovement
@@ -136,8 +138,8 @@ Imports CreativeAccountant.Core
                 Dim selected = TryCast(moveBox.SelectedItem, CashBox)
                 Dim value As Decimal
                 If selected Is Nothing OrElse Not Decimal.TryParse(amount.Text, value) Then Throw New Exception("اختر الصندوق وأدخل مبلغاً صحيحاً.")
-                store.AddMovement(CStr(moveType.SelectedItem), selected.Id, value, description.Text)
-                amount.Clear() : description.Clear()
+                store.AddMovement(CStr(moveType.SelectedItem), selected.Id, value, description.Text, category.Text)
+                amount.Clear() : description.Clear() : category.Clear()
                 RefreshAll()
                 MessageBox.Show("تم حفظ الحركة بنجاح.")
             Catch ex As Exception
@@ -171,6 +173,6 @@ Imports CreativeAccountant.Core
             Dim summaries = list.Select(Function(b) New With {.الصندوق = b.Name, .العملة = b.Currency, .الرصيد = store.GetBalance(b.Id)}).ToList()
             balanceLabel.Text = "عدد الصناديق: " & list.Count.ToString() & "     |     إجمالي الحركات: " & store.GetEntries().Count.ToString()
             ledger.DataSource = Nothing
-            ledger.DataSource = store.GetEntries().Select(Function(x) New With {.التاريخ = x.Date.ToString("yyyy-MM-dd HH:mm"), .النوع = x.Type, .البيان = x.Description, .المبلغ = x.Amount, .العملة = x.Currency}).ToList()
+            ledger.DataSource = store.GetEntries().Select(Function(x) New With {.التاريخ = x.Date.ToString("yyyy-MM-dd HH:mm"), .النوع = x.Type, .البيان = x.Description, .التصنيف = x.Category, .المبلغ = x.Amount, .العملة = x.Currency}).ToList()
         End Sub
     End Class
