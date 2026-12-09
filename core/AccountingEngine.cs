@@ -170,6 +170,39 @@ public sealed class AccountingEngine
             _data.JournalEntries.Add(entry); Save(); return entry;
         }
     }
+    public int Merge(AccountingModuleData incoming)
+    {
+        if (incoming is null) throw new ArgumentNullException(nameof(incoming));
+        lock (_gate)
+        {
+            var changed = false;
+            foreach (var currency in incoming.Currencies ?? new())
+                if (!_data.Currencies.Any(x => x.Code == currency.Code))
+                { _data.Currencies.Add(currency); changed = true; }
+            foreach (var account in incoming.Accounts ?? new())
+                if (!_data.Accounts.Any(x => x.Id == account.Id) && !_data.Accounts.Any(x => x.Code == account.Code))
+                { _data.Accounts.Add(account); changed = true; }
+            foreach (var rate in incoming.ExchangeRates ?? new())
+                if (!_data.ExchangeRates.Any(x => x.Id == rate.Id) && _data.Currencies.Any(x => x.Code == rate.FromCurrency) && _data.Currencies.Any(x => x.Code == rate.ToCurrency))
+                { _data.ExchangeRates.Add(rate); changed = true; }
+            foreach (var party in incoming.Parties ?? new())
+                if (!_data.Parties.Any(x => x.Id == party.Id))
+                { _data.Parties.Add(party); changed = true; }
+            var added = 0;
+            foreach (var entry in incoming.JournalEntries ?? new())
+            {
+                if (_data.JournalEntries.Any(x => x.Id == entry.Id) || entry.Lines is null || entry.Lines.Count < 2) continue;
+                if (entry.Lines.Any(line => !_data.Accounts.Any(a => a.Id == line.AccountId) || !_data.Currencies.Any(c => c.Code == line.Currency))) continue;
+                var debit = entry.Lines.Sum(x => x.BaseDebit);
+                var credit = entry.Lines.Sum(x => x.BaseCredit);
+                if (Math.Round(debit - credit, 4) != 0) continue;
+                _data.JournalEntries.Add(entry); added++; changed = true;
+            }
+            if (changed) Save();
+            return added;
+        }
+    }
+
     public TrialBalanceReport GetTrialBalance(DateTime asOf)
     {
         lock (_gate)
