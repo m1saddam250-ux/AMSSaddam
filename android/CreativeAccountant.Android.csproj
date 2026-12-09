@@ -9,8 +9,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>المحاسب المبدع</ApplicationTitle>
     <ApplicationId>com.creativeaccountant.app</ApplicationId>
-    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>0.4.0</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\CreativeAccountant.Core.csproj" />
