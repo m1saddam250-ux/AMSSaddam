@@ -11,7 +11,7 @@
     <OptionInfer>On</OptionInfer>
   </PropertyGroup>
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\core\CreativeAccountant.Core.csproj" />
+    <ProjectReference Include="..\sync\CreativeAccountant.Sync.csproj" />
   </ItemGroup>
 </Project>
