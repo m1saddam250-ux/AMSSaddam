@@ -3,7 +3,7 @@ name: Build Creative Accountant
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, feature/complete-accounting-system ]
     paths:
       - 'desktop/**'
       - 'android/**'
