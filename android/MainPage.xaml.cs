@@ -42,6 +42,9 @@ public partial class MainPage : ContentPage
     private readonly Picker _rateFrom = new() { Title = "من عملة" };
     private readonly Picker _rateTo = new() { Title = "إلى عملة" };
     private readonly Entry _rateValue = new() { Placeholder = "سعر الصرف", Keyboard = Keyboard.Numeric };
+    private readonly Entry _partyName = new() { Placeholder = "اسم العميل أو المورد" };
+    private readonly Entry _partyPhone = new() { Placeholder = "رقم الهاتف" };
+    private readonly Picker _partyType = new() { Title = "نوع الجهة", ItemsSource = new[] { "Customer", "Supplier" }, SelectedIndex = 0 };
 
     public MainPage()
     {
@@ -123,6 +126,14 @@ public partial class MainPage : ContentPage
         var saveRate = new Button { Text = "حفظ سعر الصرف" };
         saveRate.Clicked += (_, _) => SaveMobileRate();
         root.Add(saveRate);
+
+        root.Add(SectionTitle("العملاء والموردون"));
+        root.Add(_partyName);
+        root.Add(_partyPhone);
+        root.Add(_partyType);
+        var addParty = new Button { Text = "إضافة عميل / مورد" };
+        addParty.Clicked += (_, _) => AddMobileParty();
+        root.Add(addParty);
 
         root.Add(SectionTitle("التقارير المحاسبية"));
         var trialReport = new Button { Text = "ميزان المراجعة" };
@@ -354,6 +365,17 @@ public partial class MainPage : ContentPage
                 throw new InvalidOperationException("حدد العملتين وأدخل سعر صرف صحيحاً.");
             _engine.SetExchangeRate(_rateFrom.SelectedItem.ToString()!, _rateTo.SelectedItem.ToString()!, rate, DateTime.Today);
             await DisplayAlert("تم", "تم حفظ سعر الصرف.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private async void AddMobileParty()
+    {
+        try
+        {
+            _engine.AddParty(_partyName.Text ?? "", _partyType.SelectedItem?.ToString() ?? "Customer", _partyPhone.Text ?? "");
+            _partyName.Text = ""; _partyPhone.Text = "";
+            await DisplayAlert("تم", "تمت إضافة العميل أو المورد.", "حسناً");
         }
         catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
     }
