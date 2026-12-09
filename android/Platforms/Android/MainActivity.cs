@@ -16,29 +16,26 @@ public class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
         HandlePairIntent(Intent);
     }
-
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
         if (intent is not null) Intent = intent;
         HandlePairIntent(intent);
     }
-
     private static void HandlePairIntent(Intent? intent)
     {
         var raw = intent?.DataString;
         if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(raw, UriKind.Absolute, out var uri)) return;
         if (uri.Scheme != "creativeaccountant" || uri.Host != "pair") return;
         var values = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => part.Split('=', 2))
-            .Where(parts => parts.Length == 2)
+            .Select(part => part.Split('=', 2)).Where(parts => parts.Length == 2)
             .ToDictionary(parts => Uri.UnescapeDataString(parts[0]), parts => Uri.UnescapeDataString(parts[1]));
         if (!values.TryGetValue("url", out var url) || !values.TryGetValue("key", out var key)) return;
-        Preferences.Set("sync_url", url);
-        Preferences.Set("sync_key", key);
-        MainThread.BeginInvokeOnMainThread(() =>
+        MobileAppState.SetPair(url, key);
+        MainThread.BeginInvokeOnMainThread(async () =>
         {
-            if (Microsoft.Maui.Controls.Application.Current?.MainPage is MainPage page) page.ApplyPair(url, key);
+            if (Application.Current?.MainPage is Shell shell)
+                await shell.GoToAsync("//Settings");
         });
     }
 }
