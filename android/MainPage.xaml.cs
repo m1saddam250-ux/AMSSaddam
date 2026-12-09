@@ -66,6 +66,13 @@ public partial class MainPage : ContentPage
 
         root.Add(SectionTitle("آخر الحركات"));
         root.Add(_ledgerList);
+
+        var backupButton = new Button { Text = "إنشاء ومشاركة نسخة احتياطية" };
+        backupButton.Clicked += async (_, _) => await ShareBackup();
+        root.Add(backupButton);
+        var csvButton = new Button { Text = "تصدير ومشاركة سجل الحركات CSV" };
+        csvButton.Clicked += async (_, _) => await ShareCsv();
+        root.Add(csvButton);
         root.Add(new Label { Text = "تُحفظ البيانات محلياً على هذا الجهاز. المزامنة التلقائية عبر Wi-Fi والسحابة لم تُفعّل بعد.", FontSize = 12, TextColor = Colors.Gray, HorizontalTextAlignment = TextAlignment.Center });
 
         Content = new ScrollView { Content = root };
