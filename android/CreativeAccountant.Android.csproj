@@ -15,4 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\core\CreativeAccountant.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.4.0" />
+  </ItemGroup>
 </Project>
