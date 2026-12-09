@@ -166,7 +166,7 @@ public sealed class AccountingEngine
             foreach (var row in rows) { if (!_data.Accounts.Any(a => a.Id == row.AccountId && a.IsActive)) throw new InvalidOperationException("يوجد حساب غير موجود أو غير نشط."); EnsureCurrency(row.Currency); }
             var debit = rows.Sum(x => x.BaseDebit); var credit = rows.Sum(x => x.BaseCredit);
             if (Math.Round(debit - credit, 4) != 0) throw new InvalidOperationException($"القيد غير متوازن: المدين {debit:N4} والدائن {credit:N4} بالعملة الأساسية.");
-            var entry = new JournalEntry { Number = $"JV-{DateTime.Today:yyyyMMdd}-{_data.JournalEntries.Count + 1:00000}", Date = date, Description = description.Trim(), Lines = rows };
+            var entry = new JournalEntry { Number = $"JV-{date:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}", Date = date, Description = description.Trim(), Lines = rows };
             _data.JournalEntries.Add(entry); Save(); return entry;
         }
     }
