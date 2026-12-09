@@ -104,10 +104,13 @@ Public Class LedgerManagementForm
         reports.Controls.Add(reportPanel)
         Dim trial As New Button With {.Text = "ميزان المراجعة", .Width = 170, .Height = 36}
         Dim pnl As New Button With {.Text = "الأرباح والخسائر", .Width = 170, .Height = 36}
+        Dim balanceSheet As New Button With {.Text = "الميزانية العمومية", .Width = 180, .Height = 36}
         reportPanel.Controls.Add(trial)
         reportPanel.Controls.Add(pnl)
+        reportPanel.Controls.Add(balanceSheet)
         AddHandler trial.Click, AddressOf ShowTrialBalance
         AddHandler pnl.Click, AddressOf ShowProfitLoss
+        AddHandler balanceSheet.Click, AddressOf ShowBalanceSheet
         reportGrid.Dock = DockStyle.Fill
         reportGrid.ReadOnly = True
         reportGrid.AllowUserToAddRows = False
@@ -224,6 +227,24 @@ Public Class LedgerManagementForm
                 New With {.البند = "المصروفات", .المبلغ = report.Expenses},
                 New With {.البند = "صافي الربح", .المبلغ = report.NetProfit}
             }
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "تنبيه")
+        End Try
+    End Sub
+
+    Private Sub ShowBalanceSheet(sender As Object, e As EventArgs)
+        Try
+            Dim business = SelectedBusiness()
+            If business Is Nothing Then Throw New InvalidOperationException("اختر المنشأة أولاً.")
+            Dim report = ledger.GetBalanceSheet(business.Id, Date.Today)
+            reportGrid.DataSource = New Object() {
+                New With {.البند = "الأصول", .المبلغ = report.Assets},
+                New With {.البند = "الالتزامات", .المبلغ = report.Liabilities},
+                New With {.البند = "حقوق الملكية", .المبلغ = report.Equity},
+                New With {.البند = "أرباح الفترة المتراكمة", .المبلغ = report.CurrentEarnings},
+                New With {.البند = "فرق التوازن", .المبلغ = report.Difference}
+            }
+            If Math.Abs(report.Difference) > 0.0001D Then MessageBox.Show("الميزانية غير متوازنة. راجع القيود والحسابات.", "تنبيه")
         Catch ex As Exception
             MessageBox.Show(ex.Message, "تنبيه")
         End Try
