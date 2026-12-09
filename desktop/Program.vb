@@ -95,11 +95,14 @@ Imports CreativeAccountant.Sync
             Dim dataTools As New FlowLayoutPanel With {.Dock = DockStyle.Bottom, .Height = 58, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(8)}
             Dim backupButton As New Button With {.Text = "نسخة احتياطية", .Width = 150, .Height = 34}
             Dim csvButton As New Button With {.Text = "تصدير سجل الحركات CSV", .Width = 190, .Height = 34}
+            Dim qrButton As New Button With {.Text = "ربط الهاتف QR", .Width = 150, .Height = 34}
             dataTools.Controls.Add(backupButton)
             dataTools.Controls.Add(csvButton)
+            dataTools.Controls.Add(qrButton)
             home.Controls.Add(dataTools)
             AddHandler backupButton.Click, AddressOf CreateBackup
             AddHandler csvButton.Click, AddressOf ExportCsv
+            AddHandler qrButton.Click, AddressOf ShowPairingQr
 
             Dim cashPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 190, .Padding = New Padding(16), .FlowDirection = FlowDirection.RightToLeft, .WrapContents = True}
             cash.Controls.Add(cashPanel)
@@ -279,6 +282,19 @@ Imports CreativeAccountant.Sync
             Dim rows=store.GetTrialBalance()
             reportGrid.DataSource=Nothing
             reportGrid.DataSource=rows.Select(Function(x) New With {.الرمز=x.Code, .الحساب=x.Account, .النوع=x.Type, .مدين=x.Debit, .دائن=x.Credit, .الرصيد=x.Balance}).ToList()
+        End Sub
+
+
+        Private Sub ShowPairingQr(sender As Object, e As EventArgs)
+            Try
+                Dim address = SyncHost.Addresses.Split(New String() {"  |  "}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
+                If String.IsNullOrWhiteSpace(address) Then Throw New Exception("لم يتم العثور على عنوان شبكة. تأكد من اتصال الكمبيوتر بشبكة Wi-Fi.")
+                Using dialog As New PairingForm(address, SyncHost.ApiKey)
+                    dialog.ShowDialog(Me)
+                End Using
+            Catch ex As Exception
+                MessageBox.Show(ex.Message, "ربط الهاتف")
+            End Try
         End Sub
 
         Private Sub CreateBackup(sender As Object, e As EventArgs)
