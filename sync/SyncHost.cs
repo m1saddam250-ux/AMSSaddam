@@ -34,14 +34,14 @@ public static class SyncHost
         app.MapGet("/health", () => Results.Ok(new { service = "CreativeAccountantSync", version = 1 }));
         app.MapGet("/sync", (HttpRequest request) =>
         {
-            if (!Authorized(request)) return Results.Unauthorized();
+            if (!Authorized(request)) return (IResult)Results.Unauthorized();
             return Results.Json(store.ExportData());
         });
         app.MapPost("/sync", async (HttpRequest request) =>
         {
             if (!Authorized(request)) return Results.Unauthorized();
             var data = await request.ReadFromJsonAsync<AccountingData>();
-            if (data is null) return Results.BadRequest("Invalid sync payload");
+            if (data is null) return (IResult)Results.BadRequest("Invalid sync payload");
             var count = store.MergeData(data);
             return Results.Ok(new { addedEntries = count });
         });
