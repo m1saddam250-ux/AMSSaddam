@@ -227,7 +227,7 @@ Imports CreativeAccountant.Sync
                     dialog.Filter = "JSON Backup (*.json)|*.json"
                     dialog.FileName = "CreativeAccountant-Backup-" & DateTime.Now.ToString("yyyyMMdd-HHmm") & ".json"
                     If dialog.ShowDialog(Me) <> DialogResult.OK Then Return
-                    Dim json = System.Text.Json.JsonSerializer.Serialize(store.ExportData(), New System.Text.Json.JsonSerializerOptions With {.WriteIndented = True})
+                    Dim json = System.Text.Json.JsonSerializer.Serialize(New With {.CashData = store.ExportData(), .AccountingModules = engine.Export()}, New System.Text.Json.JsonSerializerOptions With {.WriteIndented = True})
                     File.WriteAllText(dialog.FileName, json, New System.Text.UTF8Encoding(False))
                 End Using
                 MessageBox.Show("تم إنشاء النسخة الاحتياطية بنجاح.", "المحاسب المبدع")
