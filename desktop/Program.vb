@@ -13,8 +13,9 @@ Imports CreativeAccountant.Sync
             Application.SetCompatibleTextRenderingDefault(False)
             Dim folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant")
             Dim dataStore As New AccountingStore(Path.Combine(folder, "accounting-data.json"))
-            SyncHost.StartAsync(dataStore).GetAwaiter().GetResult()
-            Application.Run(New MainForm(dataStore))
+            Dim ledgerStore As New AccountingLedgerStore(Path.Combine(folder, "accounting-ledger.json"))
+            SyncHost.StartAsync(dataStore, ledgerStore).GetAwaiter().GetResult()
+            Application.Run(New MainForm(dataStore, ledgerStore))
         End Sub
     End Module
 
@@ -22,6 +23,7 @@ Imports CreativeAccountant.Sync
         Inherits Form
 
         Private ReadOnly store As AccountingStore
+        Private ReadOnly ledgerStore As AccountingLedgerStore
         Private ReadOnly boxes As New ComboBox()
         Private ReadOnly moveBox As New ComboBox()
         Private ReadOnly transferFrom As New ComboBox()
@@ -39,8 +41,9 @@ Imports CreativeAccountant.Sync
         Private ReadOnly transferAmount As New TextBox()
         Private ReadOnly transferDescription As New TextBox()
 
-        Public Sub New(sharedStore As AccountingStore)
+        Public Sub New(sharedStore As AccountingStore, sharedLedgerStore As AccountingLedgerStore)
             store = sharedStore
+            ledgerStore = sharedLedgerStore
             Text = "المحاسب المبدع - Creative Accountant"
             StartPosition = FormStartPosition.CenterScreen
             MinimumSize = New Size(1000, 680)
@@ -85,11 +88,17 @@ Imports CreativeAccountant.Sync
             Dim dataTools As New FlowLayoutPanel With {.Dock = DockStyle.Bottom, .Height = 58, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(8)}
             Dim backupButton As New Button With {.Text = "نسخة احتياطية", .Width = 150, .Height = 34}
             Dim csvButton As New Button With {.Text = "تصدير سجل الحركات CSV", .Width = 190, .Height = 34}
+            Dim accountingButton As New Button With {.Text = "الحسابات والتقارير", .Width = 190, .Height = 34}
+            Dim qrButton As New Button With {.Text = "ربط الهاتف QR", .Width = 150, .Height = 34}
             dataTools.Controls.Add(backupButton)
             dataTools.Controls.Add(csvButton)
+            dataTools.Controls.Add(accountingButton)
+            dataTools.Controls.Add(qrButton)
             home.Controls.Add(dataTools)
             AddHandler backupButton.Click, AddressOf CreateBackup
             AddHandler csvButton.Click, AddressOf ExportCsv
+            AddHandler accountingButton.Click, AddressOf OpenLedgerManager
+            AddHandler qrButton.Click, AddressOf ShowPairingQr
 
             Dim cashPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 190, .Padding = New Padding(16), .FlowDirection = FlowDirection.RightToLeft, .WrapContents = True}
             cash.Controls.Add(cashPanel)
@@ -127,6 +136,25 @@ Imports CreativeAccountant.Sync
             AddHandler transferButton.Click, AddressOf DoTransfer
 
             RefreshAll()
+        End Sub
+
+
+        Private Sub ShowPairingQr(sender As Object, e As EventArgs)
+            Try
+                Dim address = SyncHost.Addresses.Split(New String() {"  |  "}, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()
+                If String.IsNullOrWhiteSpace(address) Then Throw New Exception("لم يتم العثور على عنوان شبكة. تأكد من اتصال الكمبيوتر بشبكة Wi-Fi.")
+                Using dialog As New PairingForm(address, SyncHost.ApiKey)
+                    dialog.ShowDialog(Me)
+                End Using
+            Catch ex As Exception
+                MessageBox.Show(ex.Message, "ربط الهاتف")
+            End Try
+        End Sub
+
+        Private Sub OpenLedgerManager(sender As Object, e As EventArgs)
+            Using form As New LedgerManagementForm(ledgerStore)
+                form.ShowDialog(Me)
+            End Using
         End Sub
 
         Private Sub AddField(panel As FlowLayoutPanel, caption As String, control As Control, width As Integer)

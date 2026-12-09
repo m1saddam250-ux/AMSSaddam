@@ -3,11 +3,12 @@ name: Build Creative Accountant
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, feature/complete-accounting-system ]
     paths:
       - 'desktop/**'
       - 'android/**'
       - 'core/**'
+      - 'tests/**'
       - 'sync/**'
       - '.github/workflows/build.yml'
 
@@ -26,6 +27,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Run accounting ledger smoke tests
+        run: dotnet run --project tests/AccountingLedger.SmokeTests/AccountingLedger.SmokeTests.csproj -c Release
       - name: Publish Windows EXE
         run: dotnet publish desktop/CreativeAccountant.Desktop.vbproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/windows
       - uses: actions/upload-artifact@v4

@@ -1,3 +1,4 @@
+using ZXing.Net.Maui.Controls;
 using Microsoft.Extensions.Logging;
 
 namespace CreativeAccountant.Mobile;
@@ -7,7 +8,7 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder.UseMauiApp<App>().UseBarcodeReader();
 #if DEBUG
         builder.Logging.AddDebug();
 #endif
