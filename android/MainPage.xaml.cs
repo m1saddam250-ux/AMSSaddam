@@ -24,6 +24,7 @@ public partial class MainPage : ContentPage
     private readonly Entry _newBoxOpening = new() { Placeholder = "الرصيد الافتتاحي", Keyboard = Keyboard.Numeric, Text = "0" };
     private readonly Entry _transferAmount = new() { Placeholder = "مبلغ التحويل", Keyboard = Keyboard.Numeric };
     private readonly Entry _transferNote = new() { Placeholder = "بيان التحويل" };
+    private readonly Entry _transferRate = new() { Placeholder = "سعر الصرف (1 للعملة نفسها)", Keyboard = Keyboard.Numeric, Text = "1" };
     private readonly Label _summary = new() { FontSize = 17, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center };
     private readonly VerticalStackLayout _boxList = new() { Spacing = 8 };
     private readonly VerticalStackLayout _ledgerList = new() { Spacing = 8 };
@@ -83,6 +84,7 @@ public partial class MainPage : ContentPage
         root.Add(_toPicker);
         root.Add(_transferAmount);
         root.Add(_transferNote);
+        root.Add(_transferRate);
         var transfer = new Button { Text = "تنفيذ التحويل", BackgroundColor = Color.FromArgb("#B36B16"), TextColor = Colors.White };
         transfer.Clicked += (_, _) => Transfer();
         root.Add(transfer);
@@ -256,9 +258,9 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            if (_fromPicker.SelectedItem is not CashBox from || _toPicker.SelectedItem is not CashBox to || !decimal.TryParse(_transferAmount.Text, out var amount))
+            if (_fromPicker.SelectedItem is not CashBox from || _toPicker.SelectedItem is not CashBox to || !decimal.TryParse(_transferAmount.Text, out var amount) || !decimal.TryParse(_transferRate.Text, out var rate))
                 throw new InvalidOperationException("حدد الصندوقين وأدخل مبلغاً صحيحاً.");
-            _store.Transfer(from.Id, to.Id, amount, _transferNote.Text ?? "");
+            _store.Transfer(from.Id, to.Id, amount, _transferNote.Text ?? "", rate);
             _transferAmount.Text = ""; _transferNote.Text = "";
             RefreshAll();
             await DisplayAlert("تم", "تم تسجيل التحويل في الصندوقين.", "حسناً");
