@@ -10,4 +10,7 @@
     <OptionExplicit>On</OptionExplicit>
     <OptionInfer>On</OptionInfer>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\core\CreativeAccountant.Core.csproj" />
+  </ItemGroup>
 </Project>
