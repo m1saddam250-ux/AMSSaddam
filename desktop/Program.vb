@@ -38,6 +38,14 @@ Imports CreativeAccountant.Sync
         Private ReadOnly category As New TextBox()
         Private ReadOnly transferAmount As New TextBox()
         Private ReadOnly transferDescription As New TextBox()
+        Private ReadOnly accountCode As New TextBox()
+        Private ReadOnly accountName As New TextBox()
+        Private ReadOnly accountType As New ComboBox()
+        Private ReadOnly debitAccount As New ComboBox()
+        Private ReadOnly creditAccount As New ComboBox()
+        Private ReadOnly journalAmount As New TextBox()
+        Private ReadOnly journalDescription As New TextBox()
+        Private ReadOnly reportGrid As New DataGridView()
 
         Public Sub New(sharedStore As AccountingStore)
             store = sharedStore
@@ -57,9 +65,11 @@ Imports CreativeAccountant.Sync
             Dim home As New TabPage("الرئيسية")
             Dim cash As New TabPage("الصناديق")
             Dim operations As New TabPage("العمليات")
+            Dim accounting As New TabPage("الحسابات والتقارير")
             tabs.TabPages.Add(home)
             tabs.TabPages.Add(cash)
             tabs.TabPages.Add(operations)
+            tabs.TabPages.Add(accounting)
             Controls.Add(tabs)
             header.BringToFront()
 
@@ -126,6 +136,36 @@ Imports CreativeAccountant.Sync
             opPanel.Controls.Add(transferButton)
             AddHandler transferButton.Click, AddressOf DoTransfer
 
+            Dim accountingPanel As New FlowLayoutPanel With {.Dock=DockStyle.Top, .Height=310, .Padding=New Padding(12), .FlowDirection=FlowDirection.RightToLeft, .WrapContents=True, .AutoScroll=True}
+            accounting.Controls.Add(accountingPanel)
+            accountType.DropDownStyle=ComboBoxStyle.DropDownList
+            accountType.Items.AddRange(New Object() {"Asset","Liability","Equity","Income","Expense"})
+            accountType.SelectedIndex=0
+            AddField(accountingPanel, "رمز الحساب", accountCode, 120)
+            AddField(accountingPanel, "اسم الحساب", accountName, 220)
+            AddField(accountingPanel, "نوع الحساب", accountType, 150)
+            Dim addAccountButton As New Button With {.Text="إضافة حساب", .Width=130, .Height=36}
+            accountingPanel.Controls.Add(addAccountButton)
+            AddHandler addAccountButton.Click, AddressOf AddLedgerAccount
+
+            AddField(accountingPanel, "الحساب المدين", debitAccount, 220)
+            AddField(accountingPanel, "الحساب الدائن", creditAccount, 220)
+            AddField(accountingPanel, "المبلغ", journalAmount, 130)
+            AddField(accountingPanel, "بيان القيد", journalDescription, 220)
+            Dim postButton As New Button With {.Text="ترحيل قيد متوازن", .Width=160, .Height=36}
+            accountingPanel.Controls.Add(postButton)
+            AddHandler postButton.Click, AddressOf PostJournalEntry
+
+            Dim reportsButton As New Button With {.Text="تحديث ميزان المراجعة", .Width=190, .Height=36}
+            accountingPanel.Controls.Add(reportsButton)
+            AddHandler reportsButton.Click, AddressOf RefreshReports
+            reportGrid.Dock=DockStyle.Fill
+            reportGrid.ReadOnly=True
+            reportGrid.AllowUserToAddRows=False
+            reportGrid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill
+            reportGrid.BackgroundColor=Color.White
+            accounting.Controls.Add(reportGrid)
+
             RefreshAll()
         End Sub
 
@@ -191,8 +231,54 @@ Imports CreativeAccountant.Sync
             Next
             Dim summaries = list.Select(Function(b) New With {.الصندوق = b.Name, .العملة = b.Currency, .الرصيد = store.GetBalance(b.Id)}).ToList()
             balanceLabel.Text = "عدد الصناديق: " & list.Count.ToString() & "     |     إجمالي الحركات: " & store.GetEntries().Count.ToString()
+            Dim accounts = store.GetAccounts()
+            For Each combo In New ComboBox() {debitAccount, creditAccount}
+                combo.DataSource = Nothing
+                combo.DataSource = accounts.ToList()
+                combo.DisplayMember = "Code"
+                combo.ValueMember = "Id"
+            Next
+            RefreshReports(Nothing, EventArgs.Empty)
             ledger.DataSource = Nothing
             ledger.DataSource = store.GetEntries().Select(Function(x) New With {.التاريخ = x.Date.ToString("yyyy-MM-dd HH:mm"), .النوع = x.Type, .البيان = x.Description, .التصنيف = x.Category, .المبلغ = x.Amount, .العملة = x.Currency}).ToList()
+        End Sub
+
+
+        Private Sub AddLedgerAccount(sender As Object, e As EventArgs)
+            Try
+                store.AddAccount(accountCode.Text, accountName.Text, CStr(accountType.SelectedItem))
+                accountCode.Clear() : accountName.Clear()
+                RefreshAll()
+                MessageBox.Show("تم إنشاء الحساب.")
+            Catch ex As Exception
+                MessageBox.Show(ex.Message, "تنبيه")
+            End Try
+        End Sub
+
+        Private Sub PostJournalEntry(sender As Object, e As EventArgs)
+            Try
+                Dim debit = TryCast(debitAccount.SelectedItem, LedgerAccount)
+                Dim credit = TryCast(creditAccount.SelectedItem, LedgerAccount)
+                Dim value As Decimal
+                If debit Is Nothing OrElse credit Is Nothing OrElse debit.Id=credit.Id OrElse Not Decimal.TryParse(journalAmount.Text, value) OrElse value<=0 Then
+                    Throw New Exception("حدد حسابين مختلفين وأدخل مبلغاً صحيحاً.")
+                End If
+                store.PostJournal(journalDescription.Text, New JournalLine() {
+                    New JournalLine With {.AccountId=debit.Id, .Debit=value},
+                    New JournalLine With {.AccountId=credit.Id, .Credit=value}
+                })
+                journalAmount.Clear() : journalDescription.Clear()
+                RefreshAll()
+                MessageBox.Show("تم ترحيل القيد بعد التحقق من توازنه.")
+            Catch ex As Exception
+                MessageBox.Show(ex.Message, "تعذر ترحيل القيد")
+            End Try
+        End Sub
+
+        Private Sub RefreshReports(sender As Object, e As EventArgs)
+            Dim rows=store.GetTrialBalance()
+            reportGrid.DataSource=Nothing
+            reportGrid.DataSource=rows.Select(Function(x) New With {.الرمز=x.Code, .الحساب=x.Account, .النوع=x.Type, .مدين=x.Debit, .دائن=x.Credit, .الرصيد=x.Balance}).ToList()
         End Sub
 
         Private Sub CreateBackup(sender As Object, e As EventArgs)
