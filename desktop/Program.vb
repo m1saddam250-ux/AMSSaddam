@@ -95,9 +95,7 @@ Imports CreativeAccountant.Sync
             home.Controls.Add(dataTools)
             AddHandler backupButton.Click, AddressOf CreateBackup
             AddHandler csvButton.Click, AddressOf ExportCsv
-            AddHandler accountingButton.Click, Sub() Using form As New LedgerManagementForm(ledgerStore)
-                                                     form.ShowDialog(Me)
-                                                 End Using
+            AddHandler accountingButton.Click, AddressOf OpenLedgerManager
 
             Dim cashPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 190, .Padding = New Padding(16), .FlowDirection = FlowDirection.RightToLeft, .WrapContents = True}
             cash.Controls.Add(cashPanel)
@@ -135,6 +133,12 @@ Imports CreativeAccountant.Sync
             AddHandler transferButton.Click, AddressOf DoTransfer
 
             RefreshAll()
+        End Sub
+
+        Private Sub OpenLedgerManager(sender As Object, e As EventArgs)
+            Using form As New LedgerManagementForm(ledgerStore)
+                form.ShowDialog(Me)
+            End Using
         End Sub
 
         Private Sub AddField(panel As FlowLayoutPanel, caption As String, control As Control, width As Integer)
