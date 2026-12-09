@@ -15,4 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\core\CreativeAccountant.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="QuestPDF" Version="2025.7.4" />
+  </ItemGroup>
 </Project>
