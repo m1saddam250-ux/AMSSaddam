@@ -101,7 +101,24 @@ public sealed partial class AccountingStore
                 _data.Entries.Add(CloneEntry(entry));
                 added++;
             }
-            if (added > 0 || addedBoxes > 0) Save();
+            var accountIds = _data.Accounts.Select(x=>x.Id).ToHashSet();
+            foreach (var account in incoming.Accounts ?? new())
+                if (account.Id != Guid.Empty && accountIds.Add(account.Id) && !_data.Accounts.Any(x=>x.Code==account.Code))
+                    _data.Accounts.Add(account.Clone());
+
+            var journalIds = _data.JournalEntries.Select(x=>x.Id).ToHashSet();
+            foreach (var journal in incoming.JournalEntries ?? new())
+                if (journal.Id != Guid.Empty && journalIds.Add(journal.Id) && journal.Lines.All(line=>_data.Accounts.Any(a=>a.Id==line.AccountId)))
+                    _data.JournalEntries.Add(journal.Clone());
+
+            foreach (var currency in incoming.Currencies ?? new())
+                if (!_data.Currencies.Any(x=>x.Code==currency.Code)) _data.Currencies.Add(currency.Clone());
+
+            var rateIds = _data.ExchangeRates.Select(x=>x.Id).ToHashSet();
+            foreach (var rate in incoming.ExchangeRates ?? new())
+                if (rate.Id != Guid.Empty && rateIds.Add(rate.Id)) _data.ExchangeRates.Add(rate.Clone());
+
+            if (added > 0 || addedBoxes > 0 || incoming.Accounts?.Count > 0 || incoming.JournalEntries?.Count > 0 || incoming.Currencies?.Count > 0 || incoming.ExchangeRates?.Count > 0) Save();
             return added;
         }
     }
