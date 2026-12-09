@@ -69,9 +69,13 @@ public sealed class AccountingStore
         lock (_gate)
         {
             var boxIds = _data.CashBoxes.Select(x => x.Id).ToHashSet();
+            var addedBoxes = 0;
             foreach (var box in incoming.CashBoxes ?? new())
                 if (box.Id != Guid.Empty && boxIds.Add(box.Id))
+                {
                     _data.CashBoxes.Add(new CashBox { Id=box.Id, Name=box.Name, Currency=box.Currency, OpeningBalance=box.OpeningBalance });
+                    addedBoxes++;
+                }
 
             var entryIds = _data.Entries.Select(x => x.Id).ToHashSet();
             var added = 0;
@@ -82,7 +86,7 @@ public sealed class AccountingStore
                 _data.Entries.Add(CloneEntry(entry));
                 added++;
             }
-            if (added > 0 || incoming.CashBoxes.Any(x => !boxIds.Contains(x.Id))) Save();
+            if (added > 0 || addedBoxes > 0) Save();
             return added;
         }
     }
