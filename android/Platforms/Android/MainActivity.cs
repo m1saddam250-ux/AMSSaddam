@@ -38,7 +38,7 @@ public class MainActivity : MauiAppCompatActivity
         Preferences.Set("sync_key", key);
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            if (Application.Current?.MainPage is MainPage page) page.ApplyPair(url, key);
+            if (Microsoft.Maui.Controls.Application.Current?.MainPage is MainPage page) page.ApplyPair(url, key);
         });
     }
 }
