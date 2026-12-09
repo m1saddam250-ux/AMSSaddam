@@ -11,6 +11,7 @@ public partial class MainPage : ContentPage
     private readonly Picker _toPicker = new() { Title = "إلى صندوق" };
     private readonly Entry _amount = new() { Placeholder = "المبلغ", Keyboard = Keyboard.Numeric };
     private readonly Entry _description = new() { Placeholder = "البيان / الوصف" };
+    private readonly Entry _category = new() { Placeholder = "التصنيف (مثلاً: مبيعات، رواتب، مشتريات)" };
     private readonly Entry _newBoxName = new() { Placeholder = "اسم الصندوق" };
     private readonly Entry _newBoxCurrency = new() { Placeholder = "العملة (YER / USD / SAR)", Text = "YER" };
     private readonly Entry _newBoxOpening = new() { Placeholder = "الرصيد الافتتاحي", Keyboard = Keyboard.Numeric, Text = "0" };
@@ -49,6 +50,7 @@ public partial class MainPage : ContentPage
         root.Add(_boxPicker);
         root.Add(_amount);
         root.Add(_description);
+        root.Add(_category);
         var save = new Button { Text = "حفظ الحركة", BackgroundColor = Color.FromArgb("#177245"), TextColor = Colors.White };
         save.Clicked += (_, _) => SaveMovement();
         root.Add(save);
@@ -94,8 +96,8 @@ public partial class MainPage : ContentPage
         {
             if (_boxPicker.SelectedItem is not CashBox box || !decimal.TryParse(_amount.Text, out var amount))
                 throw new InvalidOperationException("اختر الصندوق وأدخل مبلغاً صحيحاً.");
-            _store.AddMovement(_typePicker.SelectedItem?.ToString() ?? "قبض", box.Id, amount, _description.Text ?? "");
-            _amount.Text = ""; _description.Text = "";
+            _store.AddMovement(_typePicker.SelectedItem?.ToString() ?? "قبض", box.Id, amount, _description.Text ?? "", _category.Text ?? "عام");
+            _amount.Text = ""; _description.Text = ""; _category.Text = "";
             RefreshAll();
             await DisplayAlert("تم", "تم حفظ الحركة بنجاح.", "حسناً");
         }
@@ -131,6 +133,6 @@ public partial class MainPage : ContentPage
             _boxList.Add(new Label { Text = $"{box.Name} ({box.Currency})  —  الرصيد: {_store.GetBalance(box.Id):N2}", FontSize = 15, Padding = 8, BackgroundColor = Color.FromArgb("#EEF3F8") });
         _ledgerList.Clear();
         foreach (var entry in _store.GetEntries().Take(30))
-            _ledgerList.Add(new Label { Text = $"{entry.Date:yyyy-MM-dd HH:mm} | {entry.Type} | {entry.Description} | {entry.Amount:N2} {entry.Currency}", FontSize = 13, Padding = 7, BackgroundColor = Color.FromArgb("#F4F6F8") });
+            _ledgerList.Add(new Label { Text = $"{entry.Date:yyyy-MM-dd HH:mm} | {entry.Type} | {entry.Description} | التصنيف: {entry.Category} | {entry.Amount:N2} {entry.Currency}", FontSize = 13, Padding = 7, BackgroundColor = Color.FromArgb("#F4F6F8") });
     }
 }
