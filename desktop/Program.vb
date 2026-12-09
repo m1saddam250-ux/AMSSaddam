@@ -5,7 +5,6 @@ Imports System.Linq
 Imports System.Windows.Forms
 Imports CreativeAccountant.Core
 
-Namespace CreativeAccountant
     Friend Module Program
         <STAThread>
         Public Sub Main()
@@ -175,4 +174,3 @@ Namespace CreativeAccountant
             ledger.DataSource = store.GetEntries().Select(Function(x) New With {.التاريخ = x.Date.ToString("yyyy-MM-dd HH:mm"), .النوع = x.Type, .البيان = x.Description, .المبلغ = x.Amount, .العملة = x.Currency}).ToList()
         End Sub
     End Class
-End Namespace
