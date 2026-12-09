@@ -72,6 +72,15 @@ Imports CreativeAccountant.Core
             ledger.BackgroundColor = Color.White
             home.Controls.Add(balanceLabel)
 
+            Dim dataTools As New FlowLayoutPanel With {.Dock = DockStyle.Bottom, .Height = 58, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(8)}
+            Dim backupButton As New Button With {.Text = "نسخة احتياطية", .Width = 150, .Height = 34}
+            Dim csvButton As New Button With {.Text = "تصدير سجل الحركات CSV", .Width = 190, .Height = 34}
+            dataTools.Controls.Add(backupButton)
+            dataTools.Controls.Add(csvButton)
+            home.Controls.Add(dataTools)
+            AddHandler backupButton.Click, AddressOf CreateBackup
+            AddHandler csvButton.Click, AddressOf ExportCsv
+
             Dim cashPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 190, .Padding = New Padding(16), .FlowDirection = FlowDirection.RightToLeft, .WrapContents = True}
             cash.Controls.Add(cashPanel)
             AddField(cashPanel, "اسم الصندوق", boxName, 180)
