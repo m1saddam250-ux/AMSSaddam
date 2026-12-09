@@ -34,7 +34,7 @@ public class MainActivity : MauiAppCompatActivity
         MobileAppState.SetPair(url, key);
         MainThread.BeginInvokeOnMainThread(async () =>
         {
-            if (Application.Current?.MainPage is Shell shell)
+            if (Microsoft.Maui.Controls.Application.Current?.MainPage is Shell shell)
                 await shell.GoToAsync("//Settings");
         });
     }
