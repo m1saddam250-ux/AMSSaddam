@@ -4,12 +4,16 @@ Imports System.IO
 Imports System.Linq
 Imports System.Windows.Forms
 Imports CreativeAccountant.Core
+Imports CreativeAccountant.Desktop
 
     Public Module Program
         <STAThread>
         Public Sub Main()
             Application.EnableVisualStyles()
             Application.SetCompatibleTextRenderingDefault(False)
+            Dim folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant")
+            Dim dataStore As New AccountingStore(Path.Combine(folder, "accounting-data.json"))
+            SyncHost.StartAsync(dataStore).GetAwaiter().GetResult()
             Application.Run(New MainForm())
         End Sub
     End Module
@@ -25,6 +29,7 @@ Imports CreativeAccountant.Core
         Private ReadOnly moveType As New ComboBox()
         Private ReadOnly ledger As New DataGridView()
         Private ReadOnly balanceLabel As New Label()
+        Private ReadOnly syncInfo As New Label()
         Private ReadOnly boxName As New TextBox()
         Private ReadOnly boxCurrency As New TextBox()
         Private ReadOnly opening As New TextBox()
@@ -71,6 +76,12 @@ Imports CreativeAccountant.Core
             ledger.SelectionMode = DataGridViewSelectionMode.FullRowSelect
             ledger.BackgroundColor = Color.White
             home.Controls.Add(balanceLabel)
+            syncInfo.Dock = DockStyle.Bottom
+            syncInfo.Height = 92
+            syncInfo.TextAlign = ContentAlignment.MiddleCenter
+            syncInfo.Font = New Font("Tahoma", 9)
+            syncInfo.Text = "مزامنة الشبكة المحلية مفعّلة على هذا الكمبيوتر" & Environment.NewLine & "العنوان: " & SyncHost.Addresses & Environment.NewLine & "مفتاح الربط: " & SyncHost.ApiKey
+            home.Controls.Add(syncInfo)
 
             Dim dataTools As New FlowLayoutPanel With {.Dock = DockStyle.Bottom, .Height = 58, .FlowDirection = FlowDirection.RightToLeft, .Padding = New Padding(8)}
             Dim backupButton As New Button With {.Text = "نسخة احتياطية", .Width = 150, .Height = 34}
