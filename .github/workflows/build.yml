@@ -7,6 +7,7 @@ on:
     paths:
       - 'desktop/**'
       - 'android/**'
+      - 'core/**'
       - '.github/workflows/build.yml'
 
 permissions:
