@@ -40,6 +40,7 @@ Imports CreativeAccountant.Sync
         Private ReadOnly category As New TextBox()
         Private ReadOnly transferAmount As New TextBox()
         Private ReadOnly transferDescription As New TextBox()
+        Private ReadOnly transferRate As New TextBox()
 
         Public Sub New(sharedStore As AccountingStore, advancedEngine As AccountingEngine)
             store = sharedStore
@@ -131,6 +132,8 @@ Imports CreativeAccountant.Sync
             AddField(opPanel, "إلى صندوق", transferTo, 220)
             AddField(opPanel, "مبلغ التحويل", transferAmount, 140)
             AddField(opPanel, "بيان التحويل", transferDescription, 260)
+            transferRate.Text = "1"
+            AddField(opPanel, "سعر الصرف", transferRate, 120)
             Dim transferButton As New Button With {.Text = "تنفيذ التحويل", .Width = 150, .Height = 36}
             opPanel.Controls.Add(transferButton)
             AddHandler transferButton.Click, AddressOf DoTransfer
@@ -192,8 +195,9 @@ Imports CreativeAccountant.Sync
                 Dim source = TryCast(transferFrom.SelectedItem, CashBox)
                 Dim target = TryCast(transferTo.SelectedItem, CashBox)
                 Dim value As Decimal
-                If source Is Nothing OrElse target Is Nothing OrElse Not Decimal.TryParse(transferAmount.Text, value) Then Throw New Exception("حدد الصندوقين وأدخل مبلغاً صحيحاً.")
-                store.Transfer(source.Id, target.Id, value, transferDescription.Text)
+                Dim rate As Decimal
+                If source Is Nothing OrElse target Is Nothing OrElse Not Decimal.TryParse(transferAmount.Text, value) OrElse Not Decimal.TryParse(transferRate.Text, rate) Then Throw New Exception("حدد الصندوقين وأدخل مبلغاً صحيحاً.")
+                store.Transfer(source.Id, target.Id, value, transferDescription.Text, rate)
                 transferAmount.Clear() : transferDescription.Clear()
                 RefreshAll()
                 MessageBox.Show("تم تسجيل التحويل في الصندوقين.")
