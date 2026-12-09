@@ -89,10 +89,13 @@ Imports CreativeAccountant.Sync
             Dim backupButton As New Button With {.Text = "نسخة احتياطية", .Width = 150, .Height = 34}
             Dim csvButton As New Button With {.Text = "تصدير سجل الحركات CSV", .Width = 190, .Height = 34}
             Dim advancedButton As New Button With {.Text = "الحسابات والتقارير", .Width = 180, .Height = 34}
+            Dim qrButton As New Button With {.Text = "ربط الهاتف QR", .Width = 150, .Height = 34}
             dataTools.Controls.Add(backupButton)
             dataTools.Controls.Add(csvButton)
             dataTools.Controls.Add(advancedButton)
+            dataTools.Controls.Add(qrButton)
             AddHandler advancedButton.Click, AddressOf OpenAdvanced
+            AddHandler qrButton.Click, AddressOf OpenPairingQr
             home.Controls.Add(dataTools)
             AddHandler backupButton.Click, AddressOf CreateBackup
             AddHandler csvButton.Click, AddressOf ExportCsv
@@ -133,6 +136,12 @@ Imports CreativeAccountant.Sync
             AddHandler transferButton.Click, AddressOf DoTransfer
 
             RefreshAll()
+        End Sub
+
+        Private Sub OpenPairingQr(sender As Object, e As EventArgs)
+            Using f As New PairingQrForm()
+                f.ShowDialog(Me)
+            End Using
         End Sub
 
         Private Sub OpenAdvanced(sender As Object, e As EventArgs)
