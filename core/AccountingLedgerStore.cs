@@ -78,6 +78,7 @@ public sealed class AccountingLedgerData
 public sealed record AccountBalance(Guid AccountId, string Code, string Name, AccountClass Class, decimal Debit, decimal Credit, decimal Balance);
 public sealed record TrialBalanceReport(IReadOnlyList<AccountBalance> Accounts, decimal TotalDebit, decimal TotalCredit, bool IsBalanced);
 public sealed record ProfitLossReport(decimal Revenue, decimal Expenses, decimal NetProfit);
+public sealed record BalanceSheetReport(decimal Assets, decimal Liabilities, decimal Equity, decimal CurrentEarnings, decimal Difference);
 
 public sealed class AccountingLedgerStore
 {
@@ -287,6 +288,17 @@ public sealed class AccountingLedgerStore
             var expenses = Balance(AccountClass.Expense);
             return new ProfitLossReport(revenue, expenses, revenue - expenses);
         }
+    }
+
+    public BalanceSheetReport GetBalanceSheet(Guid businessId, DateTime? asOf = null)
+    {
+        var through = asOf?.Date ?? DateTime.Today;
+        var trial = GetTrialBalance(businessId, through);
+        var assets = trial.Accounts.Where(x => x.Class == AccountClass.Asset).Sum(x => x.Balance);
+        var liabilities = trial.Accounts.Where(x => x.Class == AccountClass.Liability).Sum(x => x.Balance);
+        var equity = trial.Accounts.Where(x => x.Class == AccountClass.Equity).Sum(x => x.Balance);
+        var earnings = GetProfitLoss(businessId, DateTime.MinValue, through).NetProfit;
+        return new BalanceSheetReport(assets, liabilities, equity, earnings, assets - liabilities - equity - earnings);
     }
 
     public IReadOnlyList<ExchangeRate> GetExchangeRates(Guid businessId, string currencyCode)
