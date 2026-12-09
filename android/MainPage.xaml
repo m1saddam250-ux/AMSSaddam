@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CreativeAccountant.Mobile.MainPage"
+             Title="المحاسب المبدع"
+             FlowDirection="RightToLeft">
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="18">
+            <Label Text="المحاسب المبدع" FontSize="30" FontAttributes="Bold" HorizontalOptions="Center" />
+            <Label Text="إدارة حساباتك وصناديقك من الهاتف" FontSize="16" HorizontalOptions="Center" />
+            <Button Text="القبض" />
+            <Button Text="الصرف" />
+            <Button Text="الصناديق والأرصدة" />
+            <Label Text="نسخة تأسيسية: سيتم ربط قاعدة البيانات والمزامنة عبر Wi-Fi في مرحلة لاحقة." FontSize="13" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
