@@ -5,7 +5,7 @@ using System.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using QuestPDF.Drawing;
-using MauiColor = Microsoft.Maui.Graphics.MauiColor;
+using MauiColor = Microsoft.Maui.Graphics.Color;
 
 namespace CreativeAccountant.Mobile;
 
