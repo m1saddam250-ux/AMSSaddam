@@ -14,7 +14,7 @@ Imports CreativeAccountant.Sync
             Dim folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant")
             Dim dataStore As New AccountingStore(Path.Combine(folder, "accounting-data.json"))
             Dim accountingEngine As New AccountingEngine(Path.Combine(folder, "accounting-modules.json"))
-            SyncHost.StartAsync(dataStore).GetAwaiter().GetResult()
+            SyncHost.StartAsync(dataStore, accountingEngine).GetAwaiter().GetResult()
             Application.Run(New MainForm(dataStore, accountingEngine))
         End Sub
     End Module
