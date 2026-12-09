@@ -44,7 +44,7 @@ public sealed class AccountingStore
             : new();
         if (_data.CashBoxes.Count == 0)
         {
-            _data.CashBoxes.Add(new CashBox { Name = "الصندوق الرئيسي", Currency = "YER" });
+            _data.CashBoxes.Add(new CashBox { Id = Guid.Parse("11111111-1111-4111-8111-111111111111"), Name = "الصندوق الرئيسي", Currency = "YER" });
             Save();
         }
     }
