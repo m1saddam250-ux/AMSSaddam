@@ -33,6 +33,10 @@ try
     if (!trial.IsBalanced || trial.TotalDebit != trial.TotalCredit) throw new Exception("Trial balance must balance.");
     var pnl = store.GetProfitLoss(business.Id, DateTime.Today.AddDays(-1), DateTime.Today.AddDays(1));
     if (pnl.Revenue != 250m || pnl.Expenses != 50m || pnl.NetProfit != 200m) throw new Exception("Profit and loss calculation is incorrect.");
+    var balanceSheet = store.GetBalanceSheet(business.Id, DateTime.Today);
+    if (balanceSheet.Assets != 1200m || balanceSheet.Equity != 1000m ||
+        balanceSheet.CurrentEarnings != 200m || balanceSheet.Difference != 0m)
+        throw new Exception("Balance sheet calculation is incorrect.");
 
     var rejected = false;
     try
@@ -57,7 +61,7 @@ try
         throw new Exception("Ledger sync merge or duplicate protection failed.");
     if (!receiver.GetTrialBalance(business.Id).IsBalanced) throw new Exception("Synced trial balance must remain balanced.");
 
-    Console.WriteLine("PASS: multi-business accounts, foreign currency, balanced posting, trial balance, P&L, unbalanced-voucher rejection, persistence and idempotent ledger sync.");
+    Console.WriteLine("PASS: multi-business accounts, foreign currency, balanced posting, trial balance, P&L, balance sheet, unbalanced-voucher rejection, persistence and idempotent ledger sync.");
 }
 finally
 {
