@@ -47,6 +47,17 @@ public sealed partial class AccountingStore
             _data.CashBoxes.Add(new CashBox { Id = Guid.Parse("11111111-1111-4111-8111-111111111111"), Name = "الصندوق الرئيسي", Currency = "YER" });
             Save();
         }
+        if (_data.Accounts.Count == 0)
+        {
+            _data.Accounts.AddRange(new[]
+            {
+                new LedgerAccount { Code="1000", Name="الصندوق والنقدية", Type="Asset" },
+                new LedgerAccount { Code="3000", Name="رأس المال", Type="Equity" },
+                new LedgerAccount { Code="4000", Name="الإيرادات", Type="Income" },
+                new LedgerAccount { Code="5000", Name="المصروفات", Type="Expense" }
+            });
+            Save();
+        }
     }
 
     public List<CashBox> GetCashBoxes() { lock (_gate) return _data.CashBoxes.Select(x => new CashBox { Id=x.Id, Name=x.Name, Currency=x.Currency, OpeningBalance=x.OpeningBalance }).ToList(); }
