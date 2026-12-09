@@ -16,7 +16,7 @@ public static class SyncHost
     public static string ApiKey { get; private set; } = "";
     public static string Addresses { get; private set; } = "";
 
-    public static async Task StartAsync(AccountingStore store)
+    public static async Task StartAsync(AccountingStore store, AccountingLedgerStore ledgerStore)
     {
         var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CreativeAccountant");
         Directory.CreateDirectory(folder);
@@ -36,6 +36,19 @@ public static class SyncHost
         {
             if (!Authorized(request)) return (IResult)Results.Unauthorized();
             return Results.Json(store.ExportData());
+        });
+        app.MapGet("/ledger-sync", (HttpRequest request) =>
+        {
+            if (!Authorized(request)) return (IResult)Results.Unauthorized();
+            return Results.Json(ledgerStore.ExportData());
+        });
+        app.MapPost("/ledger-sync", async (HttpRequest request) =>
+        {
+            if (!Authorized(request)) return (IResult)Results.Unauthorized();
+            var data = await request.ReadFromJsonAsync<AccountingLedgerData>();
+            if (data is null) return (IResult)Results.BadRequest("Invalid ledger sync payload");
+            var count = ledgerStore.MergeData(data);
+            return Results.Ok(new { mergedVouchers = count });
         });
         app.MapPost("/sync", async (HttpRequest request) =>
         {
