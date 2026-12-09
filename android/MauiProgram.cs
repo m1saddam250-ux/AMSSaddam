@@ -1,3 +1,4 @@
+using ZXing.Net.Maui.Controls;
 using Microsoft.Extensions.Logging;
 
 namespace CreativeAccountant.Mobile;
