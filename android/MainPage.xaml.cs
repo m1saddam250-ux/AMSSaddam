@@ -199,4 +199,50 @@ public partial class MainPage : ContentPage
         foreach (var entry in _store.GetEntries().Take(30))
             _ledgerList.Add(new Label { Text = $"{entry.Date:yyyy-MM-dd HH:mm} | {entry.Type} | {entry.Description} | التصنيف: {entry.Category} | {entry.Amount:N2} {entry.Currency}", FontSize = 13, Padding = 7, BackgroundColor = Color.FromArgb("#F4F6F8") });
     }
+
+    private async Task ShareBackup()
+    {
+        try
+        {
+            var fileName = $"CreativeAccountant-Backup-{DateTime.Now:yyyyMMdd-HHmm}.json";
+            var path = Path.Combine(FileSystem.CacheDirectory, fileName);
+            var json = System.Text.Json.JsonSerializer.Serialize(_store.ExportData(), new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(path, json, new System.Text.UTF8Encoding(false));
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = "مشاركة النسخة الاحتياطية",
+                File = new ShareFile(path, "application/json")
+            });
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("تعذر إنشاء النسخة", ex.Message, "حسناً");
+        }
+    }
+
+    private async Task ShareCsv()
+    {
+        try
+        {
+            var fileName = $"CreativeAccountant-Ledger-{DateTime.Now:yyyyMMdd-HHmm}.csv";
+            var path = Path.Combine(FileSystem.CacheDirectory, fileName);
+            var rows = new List<string> { "التاريخ,النوع,البيان,التصنيف,المبلغ,العملة" };
+            foreach (var item in _store.GetEntries())
+            {
+                var values = new[] { item.Date.ToString("yyyy-MM-dd HH:mm:ss"), item.Type, item.Description, item.Category, item.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), item.Currency };
+                rows.Add(string.Join(",", values.Select(v => "\"" + v.Replace("\"", "\"\"") + "\"")));
+            }
+            await File.WriteAllTextAsync(path, string.Join(Environment.NewLine, rows), new System.Text.UTF8Encoding(true));
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = "مشاركة سجل الحركات CSV",
+                File = new ShareFile(path, "text/csv")
+            });
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("تعذر تصدير السجل", ex.Message, "حسناً");
+        }
+    }
+
 }
