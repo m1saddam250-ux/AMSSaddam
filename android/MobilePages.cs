@@ -5,13 +5,14 @@ using System.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using QuestPDF.Drawing;
+using MauiColor = Microsoft.Maui.Graphics.MauiColor;
 
 namespace CreativeAccountant.Mobile;
 
 internal static class MobileUi
 {
-    public static Label Heading(string text) => new() { Text = text, FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#173F68"), Margin = new Thickness(0, 4, 0, 10) };
-    public static Button Action(string text) => new() { Text = text, BackgroundColor = Color.FromArgb("#1B5A85"), TextColor = Colors.White, CornerRadius = 10, HeightRequest = 48 };
+    public static Label Heading(string text) => new() { Text = text, FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = MauiColor.FromArgb("#173F68"), Margin = new Thickness(0, 4, 0, 10) };
+    public static Button Action(string text) => new() { Text = text, BackgroundColor = MauiColor.FromArgb("#1B5A85"), TextColor = Colors.White, CornerRadius = 10, HeightRequest = 48 };
     public static Entry Field(string hint, Keyboard? keyboard = null) => new() { Placeholder = hint, Keyboard = keyboard ?? Keyboard.Default, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
     public static VerticalStackLayout Layout() => new() { Padding = 18, Spacing = 12 };
 }
@@ -70,7 +71,7 @@ public sealed class VouchersPage : ContentPage
         root.Add(add); root.Add(_count);
         root.Add(new CollectionView { ItemsSource = _display, HeightRequest = 230, EmptyView = "لم تضف سندات بعد." });
         var save = MobileUi.Action("حفظ جميع السندات في قاعدة البيانات");
-        save.BackgroundColor = Color.FromArgb("#197447");
+        save.BackgroundColor = MauiColor.FromArgb("#197447");
         save.Clicked += SaveBatch;
         root.Add(save);
         var clear = new Button { Text = "مسح القائمة المؤقتة", TextColor = Colors.DarkRed };
@@ -164,7 +165,7 @@ public sealed class CashBoxesPage : ContentPage
     {
         _rows.Clear();
         foreach (var b in MobileAppState.Store.GetCashBoxes())
-            _rows.Add(new Border { Padding = 12, Stroke = Color.FromArgb("#D5DFE8"), Content = new VerticalStackLayout { Children = { new Label { Text = b.Name, FontAttributes = FontAttributes.Bold, FontSize = 17 }, new Label { Text = $"الرصيد: {MobileAppState.Store.GetBalance(b.Id):N2} {b.Currency}" } } } });
+            _rows.Add(new Border { Padding = 12, Stroke = MauiColor.FromArgb("#D5DFE8"), Content = new VerticalStackLayout { Children = { new Label { Text = b.Name, FontAttributes = FontAttributes.Bold, FontSize = 17 }, new Label { Text = $"الرصيد: {MobileAppState.Store.GetBalance(b.Id):N2} {b.Currency}" } } } });
     }
 }
 
@@ -192,7 +193,7 @@ public sealed class AccountsPage : ContentPage
     {
         _rows.Clear();
         foreach (var a in MobileAppState.Engine.GetAccounts().Where(x => x.IsActive).OrderBy(x => x.Code))
-            _rows.Add(new Label { Text = $"{a.Code}  —  {a.Name}  ({a.Type})", Padding = 8, BackgroundColor = Color.FromArgb("#F1F5F8") });
+            _rows.Add(new Label { Text = $"{a.Code}  —  {a.Name}  ({a.Type})", Padding = 8, BackgroundColor = MauiColor.FromArgb("#F1F5F8") });
     }
 }
 
