@@ -65,7 +65,8 @@ public sealed class AccountingModuleData
     public List<BusinessParty> Parties { get; set; } = new();
 }
 public sealed record AccountBalance(Guid AccountId, string Code, string Name, string Type, decimal Debit, decimal Credit, decimal Balance);
-public sealed record ProfitLossReport(DateTime From, DateTime To, decimal Revenue, decimal Expenses, decimal NetProfit);\npublic sealed record BalanceSheetReport(DateTime AsOf, decimal Assets, decimal Liabilities, decimal Equity, decimal RetainedEarnings, decimal Difference);
+public sealed record ProfitLossReport(DateTime From, DateTime To, decimal Revenue, decimal Expenses, decimal NetProfit);
+public sealed record BalanceSheetReport(DateTime AsOf, decimal Assets, decimal Liabilities, decimal Equity, decimal RetainedEarnings, decimal Difference);
 public sealed record TrialBalanceReport(DateTime AsOf, IReadOnlyList<AccountBalance> Accounts, decimal TotalDebit, decimal TotalCredit, bool IsBalanced);
 
 /// <summary>
