@@ -1,0 +1,171 @@
+Imports System
+Imports System.Drawing
+Imports System.Linq
+Imports System.Windows.Forms
+Imports CreativeAccountant.Core
+
+Public Class AdvancedAccountingForm
+    Inherits Form
+
+    Private ReadOnly engine As AccountingEngine
+    Private ReadOnly accountsGrid As New DataGridView()
+    Private ReadOnly currencyGrid As New DataGridView()
+    Private ReadOnly trialGrid As New DataGridView()
+    Private ReadOnly accountCode As New TextBox()
+    Private ReadOnly accountName As New TextBox()
+    Private ReadOnly accountType As New ComboBox()
+    Private ReadOnly currencyCode As New TextBox()
+    Private ReadOnly currencyName As New TextBox()
+    Private ReadOnly rateFrom As New ComboBox()
+    Private ReadOnly rateTo As New ComboBox()
+    Private ReadOnly rateValue As New TextBox()
+    Private ReadOnly dateFrom As New DateTimePicker()
+    Private ReadOnly dateTo As New DateTimePicker()
+
+    Public Sub New(value As AccountingEngine)
+        engine = value
+        Text = "المحاسبة المتقدمة والتقارير - المحاسب المبدع"
+        StartPosition = FormStartPosition.CenterParent
+        Size = New Size(1100, 760)
+        MinimumSize = New Size(900, 650)
+        Font = New Font("Tahoma", 10)
+        RightToLeft = RightToLeft.Yes
+        RightToLeftLayout = True
+
+        Dim tabs As New TabControl With {.Dock = DockStyle.Fill}
+        Dim accountsTab As New TabPage("دليل الحسابات")
+        Dim currenciesTab As New TabPage("العملات وأسعار الصرف")
+        Dim reportsTab As New TabPage("التقارير")
+        tabs.TabPages.Add(accountsTab)
+        tabs.TabPages.Add(currenciesTab)
+        tabs.TabPages.Add(reportsTab)
+        Controls.Add(tabs)
+
+        Dim accountPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 125, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
+        accountsTab.Controls.Add(accountsGrid)
+        accountsGrid.Dock = DockStyle.Fill
+        accountsGrid.ReadOnly = True
+        accountsGrid.AllowUserToAddRows = False
+        accountsGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        accountsTab.Controls.Add(accountPanel)
+        accountType.DropDownStyle = ComboBoxStyle.DropDownList
+        accountType.Items.AddRange(New Object() {"Asset", "Liability", "Equity", "Revenue", "Expense"})
+        accountType.SelectedIndex = 0
+        AddField(accountPanel, "رمز الحساب", accountCode, 130)
+        AddField(accountPanel, "اسم الحساب", accountName, 220)
+        AddField(accountPanel, "نوع الحساب", accountType, 140)
+        Dim addAccountButton As New Button With {.Text = "إضافة حساب", .Width = 130, .Height = 34}
+        accountPanel.Controls.Add(addAccountButton)
+        AddHandler addAccountButton.Click, AddressOf AddAccount
+
+        Dim currencyPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 185, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
+        currenciesTab.Controls.Add(currencyGrid)
+        currencyGrid.Dock = DockStyle.Fill
+        currencyGrid.ReadOnly = True
+        currencyGrid.AllowUserToAddRows = False
+        currencyGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        currenciesTab.Controls.Add(currencyPanel)
+        AddField(currencyPanel, "رمز العملة", currencyCode, 120)
+        AddField(currencyPanel, "اسم العملة", currencyName, 180)
+        Dim addCurrencyButton As New Button With {.Text = "إضافة عملة", .Width = 120, .Height = 34}
+        currencyPanel.Controls.Add(addCurrencyButton)
+        AddHandler addCurrencyButton.Click, AddressOf AddCurrency
+        AddField(currencyPanel, "من", rateFrom, 110)
+        AddField(currencyPanel, "إلى", rateTo, 110)
+        AddField(currencyPanel, "سعر الصرف", rateValue, 120)
+        Dim addRateButton As New Button With {.Text = "حفظ سعر الصرف", .Width = 145, .Height = 34}
+        currencyPanel.Controls.Add(addRateButton)
+        AddHandler addRateButton.Click, AddressOf AddRate
+
+        Dim reportPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 80, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
+        reportsTab.Controls.Add(trialGrid)
+        trialGrid.Dock = DockStyle.Fill
+        trialGrid.ReadOnly = True
+        trialGrid.AllowUserToAddRows = False
+        trialGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        reportsTab.Controls.Add(reportPanel)
+        dateFrom.Value = New DateTime(Date.Today.Year, Date.Today.Month, 1)
+        dateTo.Value = Date.Today
+        AddField(reportPanel, "من تاريخ", dateFrom, 150)
+        AddField(reportPanel, "إلى تاريخ", dateTo, 150)
+        Dim trialButton As New Button With {.Text = "ميزان المراجعة", .Width = 150, .Height = 34}
+        Dim profitButton As New Button With {.Text = "الأرباح والخسائر", .Width = 160, .Height = 34}
+        reportPanel.Controls.Add(trialButton)
+        reportPanel.Controls.Add(profitButton)
+        AddHandler trialButton.Click, AddressOf ShowTrialBalance
+        AddHandler profitButton.Click, AddressOf ShowProfitLoss
+        RefreshData()
+    End Sub
+
+    Private Sub AddField(panel As FlowLayoutPanel, caption As String, control As Control, width As Integer)
+        Dim wrapper As New Panel With {.Width = width, .Height = 62, .Margin = New Padding(4)}
+        Dim label As New Label With {.Text = caption, .Dock = DockStyle.Top, .Height = 24, .TextAlign = ContentAlignment.MiddleRight}
+        control.Dock = DockStyle.Bottom
+        control.Width = width - 4
+        wrapper.Controls.Add(control)
+        wrapper.Controls.Add(label)
+        panel.Controls.Add(wrapper)
+    End Sub
+
+    Private Sub AddAccount(sender As Object, e As EventArgs)
+        Try
+            engine.AddAccount(accountCode.Text, accountName.Text, CStr(accountType.SelectedItem))
+            accountCode.Clear() : accountName.Clear()
+            RefreshData()
+            MessageBox.Show("تمت إضافة الحساب.")
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "تنبيه")
+        End Try
+    End Sub
+
+    Private Sub AddCurrency(sender As Object, e As EventArgs)
+        Try
+            engine.AddCurrency(currencyCode.Text, currencyName.Text)
+            currencyCode.Clear() : currencyName.Clear()
+            RefreshData()
+            MessageBox.Show("تمت إضافة العملة.")
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "تنبيه")
+        End Try
+    End Sub
+
+    Private Sub AddRate(sender As Object, e As EventArgs)
+        Try
+            Dim rate As Decimal
+            If rateFrom.SelectedItem Is Nothing OrElse rateTo.SelectedItem Is Nothing OrElse Not Decimal.TryParse(rateValue.Text, rate) Then Throw New Exception("أدخل عملتين وسعر صرف صحيحاً.")
+            engine.SetExchangeRate(CStr(rateFrom.SelectedItem), CStr(rateTo.SelectedItem), rate, Date.Today)
+            rateValue.Clear()
+            MessageBox.Show("تم حفظ سعر الصرف.")
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "تنبيه")
+        End Try
+    End Sub
+
+    Private Sub ShowTrialBalance(sender As Object, e As EventArgs)
+        Dim report = engine.GetTrialBalance(dateTo.Value)
+        trialGrid.DataSource = report.Accounts.Select(Function(x) New With {.الرمز = x.Code, .الحساب = x.Name, .المدين = x.Debit, .الدائن = x.Credit, .الرصيد = x.Balance}).ToList()
+        MessageBox.Show("إجمالي المدين: " & report.TotalDebit.ToString("N2") & Environment.NewLine &
+                        "إجمالي الدائن: " & report.TotalCredit.ToString("N2") & Environment.NewLine &
+                        If(report.IsBalanced, "الميزان متوازن", "تحذير: الميزان غير متوازن"), "ميزان المراجعة")
+    End Sub
+
+    Private Sub ShowProfitLoss(sender As Object, e As EventArgs)
+        Dim report = engine.GetProfitLoss(dateFrom.Value, dateTo.Value)
+        trialGrid.DataSource = New Object() {
+            New With {.البند = "الإيرادات", .المبلغ = report.Revenue},
+            New With {.البند = "المصروفات", .المبلغ = report.Expenses},
+            New With {.البند = "صافي_الربح,الخسارة", .المبلغ = report.NetProfit}
+        }
+    End Sub
+
+    Private Sub RefreshData()
+        accountsGrid.DataSource = engine.GetAccounts().Select(Function(x) New With {.الرمز = x.Code, .الحساب = x.Name, .النوع = x.Type, .نشط = x.IsActive}).ToList()
+        currencyGrid.DataSource = engine.GetCurrencies().Select(Function(x) New With {.الرمز = x.Code, .العملة = x.Name, .العملة_الأساسية = x.IsBase}).ToList()
+        Dim codes = engine.GetCurrencies().Select(Function(x) x.Code).ToList()
+        rateFrom.Items.Clear() : rateTo.Items.Clear()
+        rateFrom.Items.AddRange(codes.Cast(Of Object)().ToArray())
+        rateTo.Items.AddRange(codes.Cast(Of Object)().ToArray())
+        If rateFrom.Items.Count > 0 Then rateFrom.SelectedIndex = 0
+        If rateTo.Items.Count > 1 Then rateTo.SelectedIndex = 1
+    End Sub
+End Class
