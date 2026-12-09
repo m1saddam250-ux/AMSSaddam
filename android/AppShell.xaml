@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:local="clr-namespace:CreativeAccountant.Mobile"
+       x:Class="CreativeAccountant.Mobile.AppShell"
+       Title="المحاسب المبدع"
+       FlowDirection="RightToLeft"
+       FlyoutBehavior="Flyout">
+    <TabBar Route="main">
+        <Tab Title="الرئيسية" Route="Dashboard">
+            <ShellContent Title="الرئيسية" ContentTemplate="{DataTemplate local:DashboardPage}" />
+        </Tab>
+        <Tab Title="السندات" Route="Vouchers">
+            <ShellContent Title="سندات القبض والصرف" ContentTemplate="{DataTemplate local:VouchersPage}" />
+        </Tab>
+        <Tab Title="الصناديق" Route="CashBoxes">
+            <ShellContent Title="الصناديق" ContentTemplate="{DataTemplate local:CashBoxesPage}" />
+        </Tab>
+        <Tab Title="التقارير" Route="Reports">
+            <ShellContent Title="التقارير" ContentTemplate="{DataTemplate local:ReportsPage}" />
+        </Tab>
+    </TabBar>
+    <FlyoutItem Title="دليل الحسابات" Route="Accounts">
+        <ShellContent Title="دليل الحسابات" ContentTemplate="{DataTemplate local:AccountsPage}" />
+    </FlyoutItem>
+    <FlyoutItem Title="الإعدادات والمزامنة" Route="Settings">
+        <ShellContent Title="الإعدادات والمزامنة" ContentTemplate="{DataTemplate local:SettingsPage}" />
+    </FlyoutItem>
+</Shell>
