@@ -80,6 +80,13 @@ public partial class MainPage : ContentPage
         _syncKey.TextChanged += (_, e) => Preferences.Set("sync_key", e.NewTextValue ?? "");
         root.Add(_syncUrl);
         root.Add(_syncKey);
+        var scanPairing = new Button { Text = "مسح رمز QR من الكمبيوتر" };
+        scanPairing.Clicked += async (_, _) => await Navigation.PushModalAsync(new ScanPairingPage((url, key) =>
+        {
+            _syncUrl.Text = url;
+            _syncKey.Text = key;
+        }));
+        root.Add(scanPairing);
         var syncButton = new Button { Text = "مزامنة الآن", BackgroundColor = Color.FromArgb("#177245"), TextColor = Colors.White };
         syncButton.Clicked += async (_, _) => await SyncNow(true);
         root.Add(syncButton);
