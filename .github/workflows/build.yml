@@ -8,6 +8,7 @@ on:
       - 'desktop/**'
       - 'android/**'
       - 'core/**'
+      - 'tests/**'
       - 'sync/**'
       - '.github/workflows/build.yml'
 
