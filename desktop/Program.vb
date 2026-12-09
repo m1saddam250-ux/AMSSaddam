@@ -135,7 +135,13 @@ Imports CreativeAccountant.Sync
             RefreshAll()
         End Sub
 
-        Private Sub OpenAdvanced(sender As Object, e As EventArgs)\n            Using f As New AdvancedAccountingForm(engine)\n                f.ShowDialog(Me)\n            End Using\n        End Sub\n\n        Private Sub AddField(panel As FlowLayoutPanel, caption As String, control As Control, width As Integer)
+        Private Sub OpenAdvanced(sender As Object, e As EventArgs)
+            Using f As New AdvancedAccountingForm(engine)
+                f.ShowDialog(Me)
+            End Using
+        End Sub
+
+        Private Sub AddField(panel As FlowLayoutPanel, caption As String, control As Control, width As Integer)
             Dim wrapper As New Panel With {.Width = width, .Height = 66, .Margin = New Padding(6)}
             Dim label As New Label With {.Text = caption, .Dock = DockStyle.Top, .Height = 25, .TextAlign = ContentAlignment.MiddleRight}
             control.Dock = DockStyle.Bottom
