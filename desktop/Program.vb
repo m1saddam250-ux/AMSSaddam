@@ -194,4 +194,41 @@ Imports CreativeAccountant.Sync
             ledger.DataSource = Nothing
             ledger.DataSource = store.GetEntries().Select(Function(x) New With {.التاريخ = x.Date.ToString("yyyy-MM-dd HH:mm"), .النوع = x.Type, .البيان = x.Description, .التصنيف = x.Category, .المبلغ = x.Amount, .العملة = x.Currency}).ToList()
         End Sub
+
+        Private Sub CreateBackup(sender As Object, e As EventArgs)
+            Try
+                Using dialog As New SaveFileDialog()
+                    dialog.Title = "حفظ نسخة احتياطية"
+                    dialog.Filter = "JSON Backup (*.json)|*.json"
+                    dialog.FileName = "CreativeAccountant-Backup-" & DateTime.Now.ToString("yyyyMMdd-HHmm") & ".json"
+                    If dialog.ShowDialog(Me) <> DialogResult.OK Then Return
+                    Dim json = System.Text.Json.JsonSerializer.Serialize(store.ExportData(), New System.Text.Json.JsonSerializerOptions With {.WriteIndented = True})
+                    File.WriteAllText(dialog.FileName, json, New System.Text.UTF8Encoding(False))
+                End Using
+                MessageBox.Show("تم إنشاء النسخة الاحتياطية بنجاح.", "المحاسب المبدع")
+            Catch ex As Exception
+                MessageBox.Show("تعذر إنشاء النسخة الاحتياطية: " & ex.Message, "تنبيه")
+            End Try
+        End Sub
+
+        Private Sub ExportCsv(sender As Object, e As EventArgs)
+            Try
+                Using dialog As New SaveFileDialog()
+                    dialog.Title = "تصدير سجل الحركات"
+                    dialog.Filter = "CSV (*.csv)|*.csv"
+                    dialog.FileName = "CreativeAccountant-Ledger-" & DateTime.Now.ToString("yyyyMMdd-HHmm") & ".csv"
+                    If dialog.ShowDialog(Me) <> DialogResult.OK Then Return
+                    Dim rows As New List(Of String) From {"التاريخ,النوع,البيان,التصنيف,المبلغ,العملة"}
+                    For Each item In store.GetEntries()
+                        Dim values = New String() {item.Date.ToString("yyyy-MM-dd HH:mm:ss"), item.Type, item.Description, item.Category, item.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture), item.Currency}
+                        rows.Add(String.Join(",", values.Select(Function(v) """" & v.Replace("""", """""") & """")))
+                    Next
+                    File.WriteAllText(dialog.FileName, String.Join(Environment.NewLine, rows), New System.Text.UTF8Encoding(True))
+                End Using
+                MessageBox.Show("تم تصدير سجل الحركات بنجاح.", "المحاسب المبدع")
+            Catch ex As Exception
+                MessageBox.Show("تعذر تصدير السجل: " & ex.Message, "تنبيه")
+            End Try
+        End Sub
+
     End Class
