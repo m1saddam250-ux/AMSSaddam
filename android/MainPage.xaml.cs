@@ -27,6 +27,20 @@ public partial class MainPage : ContentPage
     private readonly Label _summary = new() { FontSize = 17, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center };
     private readonly VerticalStackLayout _boxList = new() { Spacing = 8 };
     private readonly VerticalStackLayout _ledgerList = new() { Spacing = 8 };
+    private readonly Entry _accountCode = new() { Placeholder = "رمز الحساب" };
+    private readonly Entry _accountName = new() { Placeholder = "اسم الحساب" };
+    private readonly Picker _accountType = new() { Title = "نوع الحساب", ItemsSource = new[] { "Asset", "Liability", "Equity", "Revenue", "Expense" }, SelectedIndex = 0 };
+    private readonly Picker _debitAccount = new() { Title = "الحساب المدين" };
+    private readonly Picker _creditAccount = new() { Title = "الحساب الدائن" };
+    private readonly Entry _journalDescription = new() { Placeholder = "بيان القيد" };
+    private readonly Entry _journalAmount = new() { Placeholder = "مبلغ القيد", Keyboard = Keyboard.Numeric };
+    private readonly Entry _journalRate = new() { Placeholder = "سعر الصرف إلى العملة الأساسية", Keyboard = Keyboard.Numeric, Text = "1" };
+    private readonly Picker _journalCurrency = new() { Title = "عملة القيد" };
+    private readonly Entry _currencyCode = new() { Placeholder = "رمز العملة مثل EUR" };
+    private readonly Entry _currencyName = new() { Placeholder = "اسم العملة" };
+    private readonly Picker _rateFrom = new() { Title = "من عملة" };
+    private readonly Picker _rateTo = new() { Title = "إلى عملة" };
+    private readonly Entry _rateValue = new() { Placeholder = "سعر الصرف", Keyboard = Keyboard.Numeric };
 
     public MainPage()
     {
@@ -75,6 +89,49 @@ public partial class MainPage : ContentPage
 
         root.Add(SectionTitle("آخر الحركات"));
         root.Add(_ledgerList);
+
+        root.Add(SectionTitle("دليل الحسابات"));
+        root.Add(_accountCode);
+        root.Add(_accountName);
+        root.Add(_accountType);
+        var addAccount = new Button { Text = "إضافة حساب محاسبي" };
+        addAccount.Clicked += (_, _) => AddMobileAccount();
+        root.Add(addAccount);
+
+        root.Add(SectionTitle("القيود اليومية المزدوجة"));
+        root.Add(_journalDescription);
+        root.Add(_debitAccount);
+        root.Add(_creditAccount);
+        root.Add(_journalAmount);
+        root.Add(_journalCurrency);
+        root.Add(_journalRate);
+        var postJournal = new Button { Text = "ترحيل قيد متوازن", BackgroundColor = Color.FromArgb("#177245"), TextColor = Colors.White };
+        postJournal.Clicked += (_, _) => PostMobileJournal();
+        root.Add(postJournal);
+
+        root.Add(SectionTitle("العملات وأسعار الصرف"));
+        root.Add(_currencyCode);
+        root.Add(_currencyName);
+        var addCurrency = new Button { Text = "إضافة عملة" };
+        addCurrency.Clicked += (_, _) => AddMobileCurrency();
+        root.Add(addCurrency);
+        root.Add(_rateFrom);
+        root.Add(_rateTo);
+        root.Add(_rateValue);
+        var saveRate = new Button { Text = "حفظ سعر الصرف" };
+        saveRate.Clicked += (_, _) => SaveMobileRate();
+        root.Add(saveRate);
+
+        root.Add(SectionTitle("التقارير المحاسبية"));
+        var trialReport = new Button { Text = "ميزان المراجعة" };
+        trialReport.Clicked += (_, _) => ShowMobileTrialBalance();
+        var profitReport = new Button { Text = "الأرباح والخسائر" };
+        profitReport.Clicked += (_, _) => ShowMobileProfitLoss();
+        var balanceReport = new Button { Text = "الميزانية العمومية" };
+        balanceReport.Clicked += (_, _) => ShowMobileBalanceSheet();
+        root.Add(trialReport);
+        root.Add(profitReport);
+        root.Add(balanceReport);
 
         root.Add(SectionTitle("المزامنة التلقائية عبر Wi-Fi"));
         root.Add(new Label { Text = "شغّل برنامج Windows على الكمبيوتر، ثم انسخ عنوان الشبكة ومفتاح الربط الظاهرين في الصفحة الرئيسية إلى الحقلين أدناه. يجب أن يكون الجهازان على شبكة Wi-Fi نفسها.", FontSize = 12, TextColor = Colors.Gray });
@@ -219,12 +276,102 @@ public partial class MainPage : ContentPage
         _toPicker.ItemsSource = boxes;
         _toPicker.ItemDisplayBinding = new Binding(nameof(CashBox.Name));
         _summary.Text = $"الصناديق: {boxes.Count}   |   الحركات: {_store.GetEntries().Count}";
+        RefreshAdvanced();
         _boxList.Clear();
         foreach (var box in boxes)
             _boxList.Add(new Label { Text = $"{box.Name} ({box.Currency})  —  الرصيد: {_store.GetBalance(box.Id):N2}", FontSize = 15, Padding = 8, BackgroundColor = Color.FromArgb("#EEF3F8") });
         _ledgerList.Clear();
         foreach (var entry in _store.GetEntries().Take(30))
             _ledgerList.Add(new Label { Text = $"{entry.Date:yyyy-MM-dd HH:mm} | {entry.Type} | {entry.Description} | التصنيف: {entry.Category} | {entry.Amount:N2} {entry.Currency}", FontSize = 13, Padding = 7, BackgroundColor = Color.FromArgb("#F4F6F8") });
+    }
+
+    private void RefreshAdvanced()
+    {
+        var accounts = _engine.GetAccounts().Where(x => x.IsActive).ToList();
+        _debitAccount.ItemsSource = accounts;
+        _debitAccount.ItemDisplayBinding = new Binding(nameof(LedgerAccount.Name));
+        _creditAccount.ItemsSource = accounts;
+        _creditAccount.ItemDisplayBinding = new Binding(nameof(LedgerAccount.Name));
+        var currencies = _engine.GetCurrencies().ToList();
+        _journalCurrency.ItemsSource = currencies.Select(x => x.Code).ToList();
+        _rateFrom.ItemsSource = currencies.Select(x => x.Code).ToList();
+        _rateTo.ItemsSource = currencies.Select(x => x.Code).ToList();
+        if (currencies.Count > 0 && _journalCurrency.SelectedIndex < 0) _journalCurrency.SelectedIndex = 0;
+        if (currencies.Count > 0 && _rateFrom.SelectedIndex < 0) _rateFrom.SelectedIndex = 0;
+        if (currencies.Count > 1 && _rateTo.SelectedIndex < 0) _rateTo.SelectedIndex = 1;
+    }
+
+    private async void AddMobileAccount()
+    {
+        try
+        {
+            _engine.AddAccount(_accountCode.Text ?? "", _accountName.Text ?? "", _accountType.SelectedItem?.ToString() ?? "Asset");
+            _accountCode.Text = ""; _accountName.Text = "";
+            RefreshAdvanced();
+            await DisplayAlert("تم", "تمت إضافة الحساب.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private async void PostMobileJournal()
+    {
+        try
+        {
+            if (_debitAccount.SelectedItem is not LedgerAccount debit || _creditAccount.SelectedItem is not LedgerAccount credit ||
+                debit.Id == credit.Id || !decimal.TryParse(_journalAmount.Text, out var amount) || amount <= 0 ||
+                !decimal.TryParse(_journalRate.Text, out var rate) || rate <= 0 || _journalCurrency.SelectedItem is null)
+                throw new InvalidOperationException("حدد حسابين مختلفين ومبلغاً وسعر صرف صحيحين.");
+            _engine.PostJournal(_journalDescription.Text ?? "", Date.Today, new[]
+            {
+                new JournalLine { AccountId = debit.Id, Debit = amount, Currency = _journalCurrency.SelectedItem.ToString()!, ExchangeRate = rate },
+                new JournalLine { AccountId = credit.Id, Credit = amount, Currency = _journalCurrency.SelectedItem.ToString()!, ExchangeRate = rate }
+            });
+            _journalDescription.Text = ""; _journalAmount.Text = "";
+            await DisplayAlert("تم", "تم ترحيل القيد المزدوج المتوازن.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تعذر ترحيل القيد", ex.Message, "حسناً"); }
+    }
+
+    private async void AddMobileCurrency()
+    {
+        try
+        {
+            _engine.AddCurrency(_currencyCode.Text ?? "", _currencyName.Text ?? "");
+            _currencyCode.Text = ""; _currencyName.Text = "";
+            RefreshAdvanced();
+            await DisplayAlert("تم", "تمت إضافة العملة.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private async void SaveMobileRate()
+    {
+        try
+        {
+            if (_rateFrom.SelectedItem is null || _rateTo.SelectedItem is null || !decimal.TryParse(_rateValue.Text, out var rate))
+                throw new InvalidOperationException("حدد العملتين وأدخل سعر صرف صحيحاً.");
+            _engine.SetExchangeRate(_rateFrom.SelectedItem.ToString()!, _rateTo.SelectedItem.ToString()!, rate, Date.Today);
+            await DisplayAlert("تم", "تم حفظ سعر الصرف.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private async void ShowMobileTrialBalance()
+    {
+        var report = _engine.GetTrialBalance(Date.Today);
+        await DisplayAlert("ميزان المراجعة", $"إجمالي المدين: {report.TotalDebit:N2}\nإجمالي الدائن: {report.TotalCredit:N2}\nالحالة: {(report.IsBalanced ? "متوازن" : "غير متوازن")}", "حسناً");
+    }
+
+    private async void ShowMobileProfitLoss()
+    {
+        var report = _engine.GetProfitLoss(new DateTime(Date.Today.Year, 1, 1), Date.Today);
+        await DisplayAlert("الأرباح والخسائر", $"الإيرادات: {report.Revenue:N2}\nالمصروفات: {report.Expenses:N2}\nصافي الربح: {report.NetProfit:N2}", "حسناً");
+    }
+
+    private async void ShowMobileBalanceSheet()
+    {
+        var report = _engine.GetBalanceSheet(Date.Today);
+        await DisplayAlert("الميزانية العمومية", $"الأصول: {report.Assets:N2}\nالالتزامات: {report.Liabilities:N2}\nحقوق الملكية: {report.Equity:N2}\nالأرباح المحتجزة: {report.RetainedEarnings:N2}\nفرق الموازنة: {report.Difference:N2}", "حسناً");
     }
 
     private async Task ShareBackup()
