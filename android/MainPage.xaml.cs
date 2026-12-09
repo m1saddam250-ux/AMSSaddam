@@ -23,6 +23,13 @@ public partial class MainPage : ContentPage
     private readonly Entry _newBoxOpening = new() { Placeholder = "الرصيد الافتتاحي", Keyboard = Keyboard.Numeric, Text = "0" };
     private readonly Entry _transferAmount = new() { Placeholder = "مبلغ التحويل", Keyboard = Keyboard.Numeric };
     private readonly Entry _transferNote = new() { Placeholder = "بيان التحويل" };
+    private readonly Entry _accountCode = new() { Placeholder = "رمز الحساب (مثلاً 1100)" };
+    private readonly Entry _accountName = new() { Placeholder = "اسم الحساب" };
+    private readonly Picker _accountType = new() { Title = "نوع الحساب", ItemsSource = new[] { "Asset", "Liability", "Equity", "Income", "Expense" }, SelectedIndex = 0 };
+    private readonly Picker _debitAccount = new() { Title = "الحساب المدين" };
+    private readonly Picker _creditAccount = new() { Title = "الحساب الدائن" };
+    private readonly Entry _journalAmount = new() { Placeholder = "مبلغ القيد", Keyboard = Keyboard.Numeric };
+    private readonly Entry _journalDescription = new() { Placeholder = "بيان القيد" };
     private readonly Label _summary = new() { FontSize = 17, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center };
     private readonly VerticalStackLayout _boxList = new() { Spacing = 8 };
     private readonly VerticalStackLayout _ledgerList = new() { Spacing = 8 };
@@ -70,6 +77,30 @@ public partial class MainPage : ContentPage
         var transfer = new Button { Text = "تنفيذ التحويل", BackgroundColor = Color.FromArgb("#B36B16"), TextColor = Colors.White };
         transfer.Clicked += (_, _) => Transfer();
         root.Add(transfer);
+
+        root.Add(SectionTitle("دليل الحسابات والقيود اليومية"));
+        root.Add(_accountCode);
+        root.Add(_accountName);
+        root.Add(_accountType);
+        var addAccount = new Button { Text = "إضافة حساب" };
+        addAccount.Clicked += (_, _) => AddLedgerAccount();
+        root.Add(addAccount);
+        root.Add(_debitAccount);
+        root.Add(_creditAccount);
+        root.Add(_journalAmount);
+        root.Add(_journalDescription);
+        var postJournal = new Button { Text = "ترحيل قيد مزدوج متوازن", BackgroundColor = Color.FromArgb("#1A4370"), TextColor = Colors.White };
+        postJournal.Clicked += (_, _) => PostJournal();
+        root.Add(postJournal);
+        var trialBalance = new Button { Text = "عرض ميزان المراجعة" };
+        trialBalance.Clicked += async (_, _) => await ShowTrialBalance();
+        root.Add(trialBalance);
+        var profitLoss = new Button { Text = "عرض الأرباح والخسائر" };
+        profitLoss.Clicked += async (_, _) => await ShowProfitLoss();
+        root.Add(profitLoss);
+        var balanceSheet = new Button { Text = "عرض الميزانية العمومية" };
+        balanceSheet.Clicked += async (_, _) => await ShowBalanceSheet();
+        root.Add(balanceSheet);
 
         root.Add(SectionTitle("آخر الحركات"));
         root.Add(_ledgerList);
@@ -199,12 +230,71 @@ public partial class MainPage : ContentPage
         _toPicker.ItemsSource = boxes;
         _toPicker.ItemDisplayBinding = new Binding(nameof(CashBox.Name));
         _summary.Text = $"الصناديق: {boxes.Count}   |   الحركات: {_store.GetEntries().Count}";
+        var accounts = _store.GetAccounts();
+        _debitAccount.ItemsSource = accounts;
+        _debitAccount.ItemDisplayBinding = new Binding(nameof(LedgerAccount.Name));
+        _creditAccount.ItemsSource = accounts;
+        _creditAccount.ItemDisplayBinding = new Binding(nameof(LedgerAccount.Name));
         _boxList.Clear();
         foreach (var box in boxes)
             _boxList.Add(new Label { Text = $"{box.Name} ({box.Currency})  —  الرصيد: {_store.GetBalance(box.Id):N2}", FontSize = 15, Padding = 8, BackgroundColor = Color.FromArgb("#EEF3F8") });
         _ledgerList.Clear();
         foreach (var entry in _store.GetEntries().Take(30))
             _ledgerList.Add(new Label { Text = $"{entry.Date:yyyy-MM-dd HH:mm} | {entry.Type} | {entry.Description} | التصنيف: {entry.Category} | {entry.Amount:N2} {entry.Currency}", FontSize = 13, Padding = 7, BackgroundColor = Color.FromArgb("#F4F6F8") });
+    }
+
+
+    private async void AddLedgerAccount()
+    {
+        try
+        {
+            _store.AddAccount(_accountCode.Text ?? "", _accountName.Text ?? "", _accountType.SelectedItem?.ToString() ?? "Asset");
+            _accountCode.Text = ""; _accountName.Text = "";
+            RefreshAll();
+            await DisplayAlert("تم", "تمت إضافة الحساب إلى دليل الحسابات.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private async void PostJournal()
+    {
+        try
+        {
+            if (_debitAccount.SelectedItem is not LedgerAccount debit ||
+                _creditAccount.SelectedItem is not LedgerAccount credit ||
+                !decimal.TryParse(_journalAmount.Text, out var value) || value <= 0)
+                throw new InvalidOperationException("اختر الحساب المدين والدائن وأدخل مبلغاً صحيحاً.");
+            _store.PostJournal(_journalDescription.Text ?? "", new[]
+            {
+                new JournalLine { AccountId=debit.Id, Debit=value },
+                new JournalLine { AccountId=credit.Id, Credit=value }
+            });
+            _journalAmount.Text = ""; _journalDescription.Text = "";
+            RefreshAll();
+            await DisplayAlert("تم", "تم ترحيل القيد بعد التحقق من توازن المدين والدائن.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تعذر ترحيل القيد", ex.Message, "حسناً"); }
+    }
+
+    private async Task ShowTrialBalance()
+    {
+        var rows = _store.GetTrialBalance();
+        var text = string.Join("\\n", rows.Select(x => $"{x.Code} - {x.Account}: مدين {x.Debit:N2} / دائن {x.Credit:N2}"));
+        await DisplayAlert("ميزان المراجعة", string.IsNullOrWhiteSpace(text) ? "لا توجد بيانات." : text, "إغلاق");
+    }
+
+    private async Task ShowProfitLoss()
+    {
+        var result = _store.GetProfitAndLoss(new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today);
+        await DisplayAlert("الأرباح والخسائر من بداية العام",
+            $"الإيرادات: {result.Income:N2}\\nالمصروفات: {result.Expenses:N2}\\nصافي الربح: {result.NetProfit:N2}", "إغلاق");
+    }
+
+    private async Task ShowBalanceSheet()
+    {
+        var result = _store.GetBalanceSheet(DateTime.Today);
+        await DisplayAlert("الميزانية العمومية",
+            $"الأصول: {result.Assets:N2}\\nالالتزامات: {result.Liabilities:N2}\\nحقوق الملكية: {result.Equity:N2}\\nفرق التوازن: {result.Difference:N2}", "إغلاق");
     }
 
     private async Task ShareBackup()
