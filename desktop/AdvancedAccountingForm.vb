@@ -28,6 +28,10 @@ Public Class AdvancedAccountingForm
     Private ReadOnly journalCurrency As New ComboBox()
     Private ReadOnly journalRate As New TextBox()
     Private ReadOnly journalGrid As New DataGridView()
+    Private ReadOnly partyGrid As New DataGridView()
+    Private ReadOnly partyName As New TextBox()
+    Private ReadOnly partyPhone As New TextBox()
+    Private ReadOnly partyType As New ComboBox()
 
     Public Sub New(value As AccountingEngine)
         engine = value
@@ -44,9 +48,11 @@ Public Class AdvancedAccountingForm
         Dim currenciesTab As New TabPage("العملات وأسعار الصرف")
         Dim reportsTab As New TabPage("التقارير")
         Dim journalTab As New TabPage("القيود اليومية")
+        Dim partiesTab As New TabPage("العملاء والموردون")
         tabs.TabPages.Add(accountsTab)
         tabs.TabPages.Add(currenciesTab)
         tabs.TabPages.Add(journalTab)
+        tabs.TabPages.Add(partiesTab)
         tabs.TabPages.Add(reportsTab)
         Controls.Add(tabs)
 
@@ -103,6 +109,23 @@ Public Class AdvancedAccountingForm
         journalPanel.Controls.Add(postButton)
         AddHandler postButton.Click, AddressOf PostJournal
 
+        Dim partyPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 120, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
+        partiesTab.Controls.Add(partyGrid)
+        partyGrid.Dock = DockStyle.Fill
+        partyGrid.ReadOnly = True
+        partyGrid.AllowUserToAddRows = False
+        partyGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+        partiesTab.Controls.Add(partyPanel)
+        partyType.DropDownStyle = ComboBoxStyle.DropDownList
+        partyType.Items.AddRange(New Object() {"Customer", "Supplier"})
+        partyType.SelectedIndex = 0
+        AddField(partyPanel, "الاسم", partyName, 220)
+        AddField(partyPanel, "الهاتف", partyPhone, 160)
+        AddField(partyPanel, "النوع", partyType, 130)
+        Dim addPartyButton As New Button With {.Text = "إضافة عميل / مورد", .Width = 170, .Height = 34}
+        partyPanel.Controls.Add(addPartyButton)
+        AddHandler addPartyButton.Click, AddressOf AddParty
+
         Dim reportPanel As New FlowLayoutPanel With {.Dock = DockStyle.Top, .Height = 80, .Padding = New Padding(10), .FlowDirection = FlowDirection.RightToLeft}
         reportsTab.Controls.Add(trialGrid)
         trialGrid.Dock = DockStyle.Fill
@@ -142,6 +165,17 @@ Public Class AdvancedAccountingForm
             accountCode.Clear() : accountName.Clear()
             RefreshData()
             MessageBox.Show("تمت إضافة الحساب.")
+        Catch ex As Exception
+            MessageBox.Show(ex.Message, "تنبيه")
+        End Try
+    End Sub
+
+    Private Sub AddParty(sender As Object, e As EventArgs)
+        Try
+            engine.AddParty(partyName.Text, If(CStr(partyType.SelectedItem) = "Supplier", "Supplier", "Customer"), partyPhone.Text)
+            partyName.Clear() : partyPhone.Clear()
+            RefreshData()
+            MessageBox.Show("تمت إضافة العميل أو المورد.")
         Catch ex As Exception
             MessageBox.Show(ex.Message, "تنبيه")
         End Try
@@ -225,6 +259,7 @@ Public Class AdvancedAccountingForm
     Private Sub RefreshData()
         accountsGrid.DataSource = engine.GetAccounts().Select(Function(x) New With {.الرمز = x.Code, .الحساب = x.Name, .النوع = x.Type, .نشط = x.IsActive}).ToList()
         currencyGrid.DataSource = engine.GetCurrencies().Select(Function(x) New With {.الرمز = x.Code, .العملة = x.Name, .العملة_الأساسية = x.IsBase}).ToList()
+        partyGrid.DataSource = engine.GetParties().Select(Function(x) New With {.الاسم = x.Name, .النوع = If(x.Type = "Customer", "عميل", "مورد"), .الهاتف = x.Phone}).ToList()
         Dim accountList = engine.GetAccounts().Where(Function(x) x.IsActive).ToList()
         debitAccount.DataSource = Nothing : debitAccount.DataSource = accountList.ToList() : debitAccount.DisplayMember = "Name" : debitAccount.ValueMember = "Id"
         creditAccount.DataSource = Nothing : creditAccount.DataSource = accountList.ToList() : creditAccount.DisplayMember = "Name" : creditAccount.ValueMember = "Id"
