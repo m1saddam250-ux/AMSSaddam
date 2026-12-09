@@ -6,6 +6,19 @@ namespace CreativeAccountant.Mobile;
 public partial class MainPage : ContentPage
 {
     private readonly AccountingStore _store;
+    private readonly AccountingLedgerStore _ledgerStore;
+    private readonly Entry _businessName = new() { Placeholder = "اسم المنشأة / الحساب" };
+    private readonly Picker _baseCurrency = new() { Title = "العملة الأساسية", ItemsSource = new[] { "YER", "USD", "SAR", "EUR", "AED" }, SelectedIndex = 0 };
+    private readonly Picker _businessPicker = new() { Title = "اختر المنشأة" };
+    private readonly Entry _chartCode = new() { Placeholder = "رمز الحساب" };
+    private readonly Entry _chartName = new() { Placeholder = "اسم الحساب" };
+    private readonly Picker _chartClass = new() { Title = "نوع الحساب", ItemsSource = new[] { "Asset", "Liability", "Equity", "Revenue", "Expense" }, SelectedIndex = 0 };
+    private readonly Picker _debitAccount = new() { Title = "الحساب المدين" };
+    private readonly Picker _creditAccount = new() { Title = "الحساب الدائن" };
+    private readonly Picker _voucherCurrency = new() { Title = "عملة القيد", ItemsSource = new[] { "YER", "USD", "SAR", "EUR", "AED" }, SelectedIndex = 0 };
+    private readonly Entry _voucherRate = new() { Placeholder = "سعر العملة إلى العملة الأساسية", Keyboard = Keyboard.Numeric, Text = "1" };
+    private readonly Entry _voucherAmount = new() { Placeholder = "المبلغ", Keyboard = Keyboard.Numeric };
+    private readonly Entry _voucherDescription = new() { Placeholder = "بيان القيد" };
     private readonly Entry _syncUrl = new() { Placeholder = "عنوان الكمبيوتر مثل http://192.168.1.5:5088", Keyboard = Keyboard.Url, Text = Preferences.Get("sync_url", "") };
     private readonly Entry _syncKey = new() { Placeholder = "مفتاح الربط الظاهر في برنامج Windows", Text = Preferences.Get("sync_key", "") };
     private readonly Label _syncStatus = new() { Text = "المزامنة التلقائية: أدخل عنوان الكمبيوتر ومفتاح الربط أولاً", FontSize = 12, TextColor = Colors.Gray };
@@ -31,6 +44,7 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         _store = new AccountingStore(Path.Combine(FileSystem.AppDataDirectory, "accounting-data.json"));
+        _ledgerStore = new AccountingLedgerStore(Path.Combine(FileSystem.AppDataDirectory, "accounting-ledger.json"));
         BuildInterface();
         RefreshAll();
         Dispatcher.StartTimer(TimeSpan.FromMinutes(1), () => { if (!string.IsNullOrWhiteSpace(_syncUrl.Text) && !string.IsNullOrWhiteSpace(_syncKey.Text)) _ = SyncNow(false); return true; });
@@ -71,6 +85,36 @@ public partial class MainPage : ContentPage
         transfer.Clicked += (_, _) => Transfer();
         root.Add(transfer);
 
+        root.Add(SectionTitle("المنشآت والحسابات المحاسبية"));
+        root.Add(_businessName);
+        root.Add(_baseCurrency);
+        var createBusiness = new Button { Text = "إنشاء منشأة / حساب مستقل" };
+        createBusiness.Clicked += (_, _) => CreateBusiness();
+        root.Add(createBusiness);
+        root.Add(_businessPicker);
+        _businessPicker.SelectedIndexChanged += (_, _) => RefreshLedgerAccounts();
+        root.Add(_chartCode);
+        root.Add(_chartName);
+        root.Add(_chartClass);
+        var addChartAccount = new Button { Text = "إضافة حساب إلى الدليل" };
+        addChartAccount.Clicked += (_, _) => AddChartAccount();
+        root.Add(addChartAccount);
+        root.Add(_debitAccount);
+        root.Add(_creditAccount);
+        root.Add(_voucherCurrency);
+        root.Add(_voucherRate);
+        root.Add(_voucherAmount);
+        root.Add(_voucherDescription);
+        var postVoucher = new Button { Text = "ترحيل قيد يومية مزدوج", BackgroundColor = Color.FromArgb("#1A4370"), TextColor = Colors.White };
+        postVoucher.Clicked += (_, _) => PostVoucher();
+        root.Add(postVoucher);
+        var trialReport = new Button { Text = "ميزان المراجعة" };
+        trialReport.Clicked += async (_, _) => await ShowTrialBalance();
+        root.Add(trialReport);
+        var pnlReport = new Button { Text = "الأرباح والخسائر" };
+        pnlReport.Clicked += async (_, _) => await ShowProfitLoss();
+        root.Add(pnlReport);
+
         root.Add(SectionTitle("آخر الحركات"));
         root.Add(_ledgerList);
 
@@ -80,6 +124,13 @@ public partial class MainPage : ContentPage
         _syncKey.TextChanged += (_, e) => Preferences.Set("sync_key", e.NewTextValue ?? "");
         root.Add(_syncUrl);
         root.Add(_syncKey);
+        var scanPairing = new Button { Text = "مسح رمز QR من الكمبيوتر" };
+        scanPairing.Clicked += async (_, _) => await Navigation.PushModalAsync(new ScanPairingPage((url, key) =>
+        {
+            _syncUrl.Text = url;
+            _syncKey.Text = key;
+        }));
+        root.Add(scanPairing);
         var syncButton = new Button { Text = "مزامنة الآن", BackgroundColor = Color.FromArgb("#177245"), TextColor = Colors.White };
         syncButton.Clicked += async (_, _) => await SyncNow(true);
         root.Add(syncButton);
@@ -123,8 +174,23 @@ public partial class MainPage : ContentPage
             var remote = await response.Content.ReadFromJsonAsync<AccountingData>();
             if (remote is null) throw new InvalidOperationException("لم تصل بيانات صالحة من الكمبيوتر.");
             var added = _store.MergeData(remote);
-            MainThread.BeginInvokeOnMainThread(RefreshAll);
-            _syncStatus.Text = $"تمت المزامنة بنجاح - {DateTime.Now:HH:mm:ss} - حركات جديدة: {added}";
+
+            using var ledgerUpload = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/ledger-sync");
+            ledgerUpload.Headers.Add("X-Sync-Key", key);
+            ledgerUpload.Content = JsonContent.Create(_ledgerStore.ExportData());
+            using var ledgerUploadResponse = await SyncHttp.SendAsync(ledgerUpload);
+            ledgerUploadResponse.EnsureSuccessStatusCode();
+
+            using var ledgerDownload = new HttpRequestMessage(HttpMethod.Get, baseUrl + "/ledger-sync");
+            ledgerDownload.Headers.Add("X-Sync-Key", key);
+            using var ledgerResponse = await SyncHttp.SendAsync(ledgerDownload);
+            ledgerResponse.EnsureSuccessStatusCode();
+            var remoteLedger = await ledgerResponse.Content.ReadFromJsonAsync<AccountingLedgerData>();
+            if (remoteLedger is null) throw new InvalidOperationException("لم تصل بيانات الدليل المحاسبي من الكمبيوتر.");
+            _ledgerStore.MergeData(remoteLedger);
+
+            MainThread.BeginInvokeOnMainThread(() => { RefreshAll(); RefreshLedgerBusinesses(); });
+            _syncStatus.Text = $"تمت المزامنة بنجاح - {DateTime.Now:HH:mm:ss} - حركات نقدية جديدة: {added}";
             if (showMessage) await DisplayAlert("المزامنة", "تم تبادل البيانات بنجاح.", "حسناً");
         }
         catch (Exception ex)
@@ -133,6 +199,101 @@ public partial class MainPage : ContentPage
             if (showMessage) await DisplayAlert("تعذر المزامنة", ex.Message, "حسناً");
         }
         finally { _syncBusy = false; }
+    }
+
+
+    private async void CreateBusiness()
+    {
+        try
+        {
+            var business = _ledgerStore.CreateBusiness(_businessName.Text ?? "", _baseCurrency.SelectedItem?.ToString() ?? "YER");
+            _businessName.Text = "";
+            RefreshLedgerBusinesses();
+            _businessPicker.SelectedItem = _ledgerStore.GetBusinesses().FirstOrDefault(x => x.Id == business.Id);
+            await DisplayAlert("تم", "تم إنشاء المنشأة ودليل الحسابات الأساسي.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private void RefreshLedgerBusinesses()
+    {
+        var selectedId = (_businessPicker.SelectedItem as BusinessAccount)?.Id;
+        var businesses = _ledgerStore.GetBusinesses().ToList();
+        _businessPicker.ItemsSource = businesses;
+        _businessPicker.ItemDisplayBinding = new Binding(nameof(BusinessAccount.Name));
+        if (selectedId.HasValue) _businessPicker.SelectedItem = businesses.FirstOrDefault(x => x.Id == selectedId.Value);
+        if (_businessPicker.SelectedItem is null && businesses.Count > 0) _businessPicker.SelectedIndex = 0;
+        RefreshLedgerAccounts();
+    }
+
+    private void RefreshLedgerAccounts()
+    {
+        if (_businessPicker.SelectedItem is not BusinessAccount business)
+        {
+            _debitAccount.ItemsSource = null;
+            _creditAccount.ItemsSource = null;
+            return;
+        }
+        var accounts = _ledgerStore.GetAccounts(business.Id).ToList();
+        _debitAccount.ItemsSource = accounts;
+        _debitAccount.ItemDisplayBinding = new Binding(nameof(ChartAccount.Name));
+        _creditAccount.ItemsSource = accounts;
+        _creditAccount.ItemDisplayBinding = new Binding(nameof(ChartAccount.Name));
+    }
+
+    private async void AddChartAccount()
+    {
+        try
+        {
+            if (_businessPicker.SelectedItem is not BusinessAccount business)
+                throw new InvalidOperationException("أنشئ منشأة أو اخترها أولاً.");
+            if (!Enum.TryParse<AccountClass>(_chartClass.SelectedItem?.ToString(), out var accountClass))
+                throw new InvalidOperationException("نوع الحساب غير صحيح.");
+            _ledgerStore.AddAccount(business.Id, _chartCode.Text ?? "", _chartName.Text ?? "", accountClass);
+            _chartCode.Text = ""; _chartName.Text = "";
+            RefreshLedgerAccounts();
+            await DisplayAlert("تم", "تمت إضافة الحساب.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تنبيه", ex.Message, "حسناً"); }
+    }
+
+    private async void PostVoucher()
+    {
+        try
+        {
+            if (_businessPicker.SelectedItem is not BusinessAccount business ||
+                _debitAccount.SelectedItem is not ChartAccount debit ||
+                _creditAccount.SelectedItem is not ChartAccount credit ||
+                !decimal.TryParse(_voucherAmount.Text, out var amount) || amount <= 0 ||
+                !decimal.TryParse(_voucherRate.Text, out var rate) || rate <= 0)
+                throw new InvalidOperationException("حدد المنشأة والحسابين وأدخل مبلغاً وسعر صرف صحيحين.");
+            var currency = _voucherCurrency.SelectedItem?.ToString() ?? business.BaseCurrency;
+            if (currency == business.BaseCurrency) rate = 1m;
+            _ledgerStore.PostVoucher(business.Id, "", DateTime.Today, _voucherDescription.Text ?? "", new[]
+            {
+                new JournalLine { AccountId=debit.Id, Side=JournalSide.Debit, Amount=amount, CurrencyCode=currency, RateToBase=rate },
+                new JournalLine { AccountId=credit.Id, Side=JournalSide.Credit, Amount=amount, CurrencyCode=currency, RateToBase=rate }
+            });
+            _voucherAmount.Text = ""; _voucherDescription.Text = "";
+            await DisplayAlert("تم", "تم ترحيل القيد بعد التحقق من توازن المدين والدائن بالعملة الأساسية.", "حسناً");
+        }
+        catch (Exception ex) { await DisplayAlert("تعذر ترحيل القيد", ex.Message, "حسناً"); }
+    }
+
+    private async Task ShowTrialBalance()
+    {
+        if (_businessPicker.SelectedItem is not BusinessAccount business) { await DisplayAlert("تنبيه", "اختر منشأة أولاً.", "حسناً"); return; }
+        var report = _ledgerStore.GetTrialBalance(business.Id);
+        var lines = report.Accounts.Select(x => $"{x.Code} - {x.Name}: مدين {x.Debit:N2} / دائن {x.Credit:N2}");
+        var body = string.Join("\\n", lines) + $"\\nالإجمالي مدين: {report.TotalDebit:N2}\\nالإجمالي دائن: {report.TotalCredit:N2}\\nمتوازن: {(report.IsBalanced ? "نعم" : "لا")}";
+        await DisplayAlert("ميزان المراجعة", body, "إغلاق");
+    }
+
+    private async Task ShowProfitLoss()
+    {
+        if (_businessPicker.SelectedItem is not BusinessAccount business) { await DisplayAlert("تنبيه", "اختر منشأة أولاً.", "حسناً"); return; }
+        var report = _ledgerStore.GetProfitLoss(business.Id, new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today);
+        await DisplayAlert("الأرباح والخسائر من بداية العام", $"الإيرادات: {report.Revenue:N2}\\nالمصروفات: {report.Expenses:N2}\\nصافي الربح: {report.NetProfit:N2}", "إغلاق");
     }
 
     private static Label SectionTitle(string title) => new()
@@ -184,6 +345,7 @@ public partial class MainPage : ContentPage
 
     private void RefreshAll()
     {
+        RefreshLedgerBusinesses();
         var boxes = _store.GetCashBoxes();
         _boxPicker.ItemsSource = boxes;
         _boxPicker.ItemDisplayBinding = new Binding(nameof(CashBox.Name));
