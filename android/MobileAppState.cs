@@ -13,7 +13,7 @@ public static class MobileAppState
     public static void Initialize()
     {
         var root = FileSystem.AppDataDirectory;
-        Store = new AccountingStore(Path.Combine(root, "accounting-data.db"));
+        var databasePath = Path.Combine(root, "accounting-data.db");\n        var previousJsonPath = Path.Combine(root, "accounting-data.json");\n        if (!File.Exists(databasePath) && File.Exists(previousJsonPath)) File.Copy(previousJsonPath, databasePath);\n        Store = new AccountingStore(databasePath);
         Engine = new AccountingEngine(Path.Combine(root, "accounting-modules.json"));
     }
 
