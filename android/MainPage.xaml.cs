@@ -288,7 +288,7 @@ public partial class MainPage : ContentPage
         if (_businessPicker.SelectedItem is not BusinessAccount business) { await DisplayAlert("تنبيه", "اختر منشأة أولاً.", "حسناً"); return; }
         var report = _ledgerStore.GetTrialBalance(business.Id);
         var lines = report.Accounts.Select(x => $"{x.Code} - {x.Name}: مدين {x.Debit:N2} / دائن {x.Credit:N2}");
-        var body = string.Join("\\n", lines) + $"\\nالإجمالي مدين: {report.TotalDebit:N2}\\nالإجمالي دائن: {report.TotalCredit:N2}\\nمتوازن: {(report.IsBalanced ? "نعم" : "لا")}";
+        var body = string.Join("\n", lines) + $"\nالإجمالي مدين: {report.TotalDebit:N2}\nالإجمالي دائن: {report.TotalCredit:N2}\nمتوازن: {(report.IsBalanced ? "نعم" : "لا")}";
         await DisplayAlert("ميزان المراجعة", body, "إغلاق");
     }
 
@@ -296,7 +296,7 @@ public partial class MainPage : ContentPage
     {
         if (_businessPicker.SelectedItem is not BusinessAccount business) { await DisplayAlert("تنبيه", "اختر منشأة أولاً.", "حسناً"); return; }
         var report = _ledgerStore.GetProfitLoss(business.Id, new DateTime(DateTime.Today.Year, 1, 1), DateTime.Today);
-        await DisplayAlert("الأرباح والخسائر من بداية العام", $"الإيرادات: {report.Revenue:N2}\\nالمصروفات: {report.Expenses:N2}\\nصافي الربح: {report.NetProfit:N2}", "إغلاق");
+        await DisplayAlert("الأرباح والخسائر من بداية العام", $"الإيرادات: {report.Revenue:N2}\nالمصروفات: {report.Expenses:N2}\nصافي الربح: {report.NetProfit:N2}", "إغلاق");
     }
 
     private static Label SectionTitle(string title) => new()
@@ -375,7 +375,7 @@ public partial class MainPage : ContentPage
         }
         var report = _ledgerStore.GetBalanceSheet(business.Id, DateTime.Today);
         await DisplayAlert("الميزانية العمومية",
-            $"الأصول: {report.Assets:N2}\\nالالتزامات: {report.Liabilities:N2}\\nحقوق الملكية: {report.Equity:N2}\\nأرباح الفترة المتراكمة: {report.CurrentEarnings:N2}\\nفرق التوازن: {report.Difference:N2}",
+            $"الأصول: {report.Assets:N2}\nالالتزامات: {report.Liabilities:N2}\nحقوق الملكية: {report.Equity:N2}\nأرباح الفترة المتراكمة: {report.CurrentEarnings:N2}\nفرق التوازن: {report.Difference:N2}",
             "إغلاق");
     }
 
