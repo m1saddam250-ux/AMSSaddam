@@ -1,7 +1,10 @@
 using CreativeAccountant.Core;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Text;\nusing QuestPDF.Fluent;\nusing QuestPDF.Infrastructure;\nusing QuestPDF.Drawing;
+using System.Text;
+using QuestPDF.Fluent;
+using QuestPDF.Infrastructure;
+using QuestPDF.Drawing;
 
 namespace CreativeAccountant.Mobile;
 
@@ -176,7 +179,8 @@ public sealed class ReportsPage : ContentPage
         var trial = MobileUi.Action("عرض ميزان المراجعة"); trial.Clicked += (_, _) => ShowTrial(); root.Add(trial);
         var pl = MobileUi.Action("عرض الأرباح والخسائر"); pl.Clicked += (_, _) => ShowProfit(); root.Add(pl);
         var bs = MobileUi.Action("عرض الميزانية العمومية"); bs.Clicked += (_, _) => ShowBalance(); root.Add(bs);
-        var csv = MobileUi.Action("تصدير سجل الحركات إلى Excel/CSV"); csv.Clicked += ExportCsv; root.Add(csv);\n        var pdf = MobileUi.Action("حفظ التقرير الحالي PDF"); pdf.Clicked += ExportPdf; root.Add(pdf);
+        var csv = MobileUi.Action("تصدير سجل الحركات إلى Excel/CSV"); csv.Clicked += ExportCsv; root.Add(csv);
+        var pdf = MobileUi.Action("حفظ التقرير الحالي PDF"); pdf.Clicked += ExportPdf; root.Add(pdf);
         root.Add(_output);
         Content = new ScrollView { Content = root };
     }
