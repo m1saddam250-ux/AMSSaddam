@@ -90,10 +90,13 @@ Public Class AdvancedAccountingForm
         AddField(reportPanel, "إلى تاريخ", dateTo, 150)
         Dim trialButton As New Button With {.Text = "ميزان المراجعة", .Width = 150, .Height = 34}
         Dim profitButton As New Button With {.Text = "الأرباح والخسائر", .Width = 160, .Height = 34}
+        Dim balanceButton As New Button With {.Text = "الميزانية العمومية", .Width = 160, .Height = 34}
         reportPanel.Controls.Add(trialButton)
         reportPanel.Controls.Add(profitButton)
+        reportPanel.Controls.Add(balanceButton)
         AddHandler trialButton.Click, AddressOf ShowTrialBalance
         AddHandler profitButton.Click, AddressOf ShowProfitLoss
+        AddHandler balanceButton.Click, AddressOf ShowBalanceSheet
         RefreshData()
     End Sub
 
@@ -156,6 +159,18 @@ Public Class AdvancedAccountingForm
             New With {.البند = "المصروفات", .المبلغ = report.Expenses},
             New With {.البند = "صافي_الربح,الخسارة", .المبلغ = report.NetProfit}
         }
+    End Sub
+
+    Private Sub ShowBalanceSheet(sender As Object, e As EventArgs)
+        Dim report = engine.GetBalanceSheet(dateTo.Value)
+        trialGrid.DataSource = New Object() {
+            New With {.البند = "الأصول", .المبلغ = report.Assets},
+            New With {.البند = "الالتزامات", .المبلغ = report.Liabilities},
+            New With {.البند = "حقوق الملكية", .المبلغ = report.Equity},
+            New With {.البند = "الأرباح المحتجزة", .المبلغ = report.RetainedEarnings},
+            New With {.البند = "فرق الموازنة", .المبلغ = report.Difference}
+        }
+        MessageBox.Show("فرق الموازنة: " & report.Difference.ToString("N2"), "الميزانية العمومية")
     End Sub
 
     Private Sub RefreshData()
