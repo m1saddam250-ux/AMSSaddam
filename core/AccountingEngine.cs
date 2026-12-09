@@ -65,7 +65,7 @@ public sealed class AccountingModuleData
     public List<BusinessParty> Parties { get; set; } = new();
 }
 public sealed record AccountBalance(Guid AccountId, string Code, string Name, string Type, decimal Debit, decimal Credit, decimal Balance);
-public sealed record ProfitLossReport(DateTime From, DateTime To, decimal Revenue, decimal Expenses, decimal NetProfit);
+public sealed record ProfitLossReport(DateTime From, DateTime To, decimal Revenue, decimal Expenses, decimal NetProfit);\npublic sealed record BalanceSheetReport(DateTime AsOf, decimal Assets, decimal Liabilities, decimal Equity, decimal RetainedEarnings, decimal Difference);
 public sealed record TrialBalanceReport(DateTime AsOf, IReadOnlyList<AccountBalance> Accounts, decimal TotalDebit, decimal TotalCredit, bool IsBalanced);
 
 /// <summary>
@@ -193,6 +193,23 @@ public sealed class AccountingEngine
             return new(from.Date, to.Date, revenue, expenses, revenue - expenses);
         }
     }
+    public BalanceSheetReport GetBalanceSheet(DateTime asOf)
+    {
+        lock (_gate)
+        {
+            var posted = _data.JournalEntries.Where(j => j.Status == "Posted" && j.Date.Date <= asOf.Date).SelectMany(j => j.Lines)
+                .Join(_data.Accounts, l => l.AccountId, a => a.Id, (l, a) => new { l, a }).ToList();
+            decimal Net(string type) => posted.Where(x => x.a.Type == type).Sum(x => type == "Asset" || type == "Expense" ? x.l.BaseDebit - x.l.BaseCredit : x.l.BaseCredit - x.l.BaseDebit);
+            var assets = Net("Asset");
+            var liabilities = Net("Liability");
+            var equity = Net("Equity");
+            var revenue = Net("Revenue");
+            var expenses = Net("Expense");
+            var retained = revenue - expenses;
+            return new(asOf.Date, assets, liabilities, equity, retained, assets - liabilities - equity - retained);
+        }
+    }
+
     private void EnsureCurrency(string code)
     {
         if (!_data.Currencies.Any(x => x.Code == code)) throw new InvalidOperationException($"العملة {code} غير معرفة في النظام.");
