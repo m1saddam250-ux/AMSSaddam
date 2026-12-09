@@ -206,7 +206,7 @@ Public Class AdvancedAccountingForm
         trialGrid.DataSource = New Object() {
             New With {.البند = "الإيرادات", .المبلغ = report.Revenue},
             New With {.البند = "المصروفات", .المبلغ = report.Expenses},
-            New With {.البند = "صافي_الربح,الخسارة", .المبلغ = report.NetProfit}
+            New With {.البند = "صافي الربح / الخسارة", .المبلغ = report.NetProfit}
         }
     End Sub
 
