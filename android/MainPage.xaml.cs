@@ -6,8 +6,8 @@ namespace CreativeAccountant.Mobile;
 public partial class MainPage : ContentPage
 {
     private readonly AccountingStore _store;
-    private readonly Entry _syncUrl = new() { Placeholder = "عنوان الكمبيوتر مثل http://192.168.1.5:5088", Keyboard = Keyboard.Url };
-    private readonly Entry _syncKey = new() { Placeholder = "مفتاح الربط الظاهر في برنامج Windows" };
+    private readonly Entry _syncUrl = new() { Placeholder = "عنوان الكمبيوتر مثل http://192.168.1.5:5088", Keyboard = Keyboard.Url, Text = Preferences.Get("sync_url", "") };
+    private readonly Entry _syncKey = new() { Placeholder = "مفتاح الربط الظاهر في برنامج Windows", Text = Preferences.Get("sync_key", "") };
     private readonly Label _syncStatus = new() { Text = "المزامنة التلقائية: أدخل عنوان الكمبيوتر ومفتاح الربط أولاً", FontSize = 12, TextColor = Colors.Gray };
     private static readonly HttpClient SyncHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
     private bool _syncBusy;
@@ -76,6 +76,8 @@ public partial class MainPage : ContentPage
 
         root.Add(SectionTitle("المزامنة التلقائية عبر Wi-Fi"));
         root.Add(new Label { Text = "شغّل برنامج Windows على الكمبيوتر، ثم انسخ عنوان الشبكة ومفتاح الربط الظاهرين في الصفحة الرئيسية إلى الحقلين أدناه. يجب أن يكون الجهازان على شبكة Wi-Fi نفسها.", FontSize = 12, TextColor = Colors.Gray });
+        _syncUrl.TextChanged += (_, e) => Preferences.Set("sync_url", e.NewTextValue ?? "");
+        _syncKey.TextChanged += (_, e) => Preferences.Set("sync_key", e.NewTextValue ?? "");
         root.Add(_syncUrl);
         root.Add(_syncKey);
         var syncButton = new Button { Text = "مزامنة الآن", BackgroundColor = Color.FromArgb("#177245"), TextColor = Colors.White };
