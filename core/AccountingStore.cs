@@ -116,7 +116,7 @@ public sealed class AccountingStore
         }
     }
 
-    public void Transfer(Guid fromId, Guid toId, decimal amount, string description)
+    public void Transfer(Guid fromId, Guid toId, decimal amount, string description, decimal exchangeRate = 1m)
     {
         if (fromId == toId) throw new ArgumentException("اختر صندوقين مختلفين");
         if (amount <= 0) throw new ArgumentOutOfRangeException(nameof(amount), "المبلغ يجب أن يكون أكبر من صفر");
@@ -124,9 +124,10 @@ public sealed class AccountingStore
         {
             var from = _data.CashBoxes.FirstOrDefault(x=>x.Id==fromId) ?? throw new InvalidOperationException("صندوق المصدر غير موجود");
             var to = _data.CashBoxes.FirstOrDefault(x=>x.Id==toId) ?? throw new InvalidOperationException("صندوق الوجهة غير موجود");
-            if (from.Currency != to.Currency) throw new InvalidOperationException("التحويل بين عملتين مختلفتين يحتاج تحديد سعر صرف");
+            if (from.Currency == to.Currency && exchangeRate != 1m) throw new InvalidOperationException("سعر التحويل يجب أن يساوي 1 عند تطابق العملة.");
+            if (from.Currency != to.Currency && exchangeRate <= 0) throw new InvalidOperationException("أدخل سعر صرف موجباً للتحويل بين عملتين.");
             _data.Entries.Add(new LedgerEntry { Type="تحويل صادر", BoxId=fromId, TargetBoxId=toId, Amount=amount, Description=description.Trim(), Currency=from.Currency });
-            _data.Entries.Add(new LedgerEntry { Type="تحويل وارد", BoxId=toId, TargetBoxId=fromId, Amount=amount, Description=description.Trim(), Currency=to.Currency });
+            _data.Entries.Add(new LedgerEntry { Type="تحويل وارد", BoxId=toId, TargetBoxId=fromId, Amount=amount * exchangeRate, Description=description.Trim(), Currency=to.Currency });
             Save();
         }
     }
