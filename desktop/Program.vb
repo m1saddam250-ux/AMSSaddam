@@ -5,7 +5,7 @@ Imports System.Linq
 Imports System.Windows.Forms
 Imports CreativeAccountant.Core
 
-    Friend Module Program
+    Public Module Program
         <STAThread>
         Public Sub Main()
             Application.EnableVisualStyles()
