@@ -10,6 +10,10 @@ on:
       - 'core/**'
       - '.github/workflows/build.yml'
 
+concurrency:
+  group: creative-accountant-build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -30,12 +34,16 @@ jobs:
           if-no-files-found: error
 
   build-android:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android
       - name: Publish Android APK
