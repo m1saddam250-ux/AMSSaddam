@@ -6,6 +6,7 @@ namespace CreativeAccountant.Mobile;
 public partial class MainPage : ContentPage
 {
     private readonly AccountingStore _store;
+    private readonly AccountingEngine _engine;
     private readonly Entry _syncUrl = new() { Placeholder = "عنوان الكمبيوتر مثل http://192.168.1.5:5088", Keyboard = Keyboard.Url, Text = Preferences.Get("sync_url", "") };
     private readonly Entry _syncKey = new() { Placeholder = "مفتاح الربط الظاهر في برنامج Windows", Text = Preferences.Get("sync_key", "") };
     private readonly Label _syncStatus = new() { Text = "المزامنة التلقائية: أدخل عنوان الكمبيوتر ومفتاح الربط أولاً", FontSize = 12, TextColor = Colors.Gray };
@@ -31,6 +32,7 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         _store = new AccountingStore(Path.Combine(FileSystem.AppDataDirectory, "accounting-data.json"));
+        _engine = new AccountingEngine(Path.Combine(FileSystem.AppDataDirectory, "accounting-modules.json"));
         BuildInterface();
         RefreshAll();
         Dispatcher.StartTimer(TimeSpan.FromMinutes(1), () => { if (!string.IsNullOrWhiteSpace(_syncUrl.Text) && !string.IsNullOrWhiteSpace(_syncKey.Text)) _ = SyncNow(false); return true; });
@@ -133,8 +135,23 @@ public partial class MainPage : ContentPage
             var remote = await response.Content.ReadFromJsonAsync<AccountingData>();
             if (remote is null) throw new InvalidOperationException("لم تصل بيانات صالحة من الكمبيوتر.");
             var added = _store.MergeData(remote);
+
+            using var moduleUpload = new HttpRequestMessage(HttpMethod.Post, baseUrl + "/sync/modules");
+            moduleUpload.Headers.Add("X-Sync-Key", key);
+            moduleUpload.Content = JsonContent.Create(_engine.Export());
+            using var moduleUploadResponse = await SyncHttp.SendAsync(moduleUpload);
+            moduleUploadResponse.EnsureSuccessStatusCode();
+
+            using var moduleDownload = new HttpRequestMessage(HttpMethod.Get, baseUrl + "/sync/modules");
+            moduleDownload.Headers.Add("X-Sync-Key", key);
+            using var moduleResponse = await SyncHttp.SendAsync(moduleDownload);
+            moduleResponse.EnsureSuccessStatusCode();
+            var remoteModules = await moduleResponse.Content.ReadFromJsonAsync<AccountingModuleData>();
+            if (remoteModules is null) throw new InvalidOperationException("لم تصل بيانات الحسابات والتقارير من الكمبيوتر.");
+            var addedJournals = _engine.Merge(remoteModules);
+
             MainThread.BeginInvokeOnMainThread(RefreshAll);
-            _syncStatus.Text = $"تمت المزامنة بنجاح - {DateTime.Now:HH:mm:ss} - حركات جديدة: {added}";
+            _syncStatus.Text = $"تمت المزامنة - {DateTime.Now:HH:mm:ss} - حركات الصناديق: {added} - قيود محاسبية: {addedJournals}";
             if (showMessage) await DisplayAlert("المزامنة", "تم تبادل البيانات بنجاح.", "حسناً");
         }
         catch (Exception ex)
